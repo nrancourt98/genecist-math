@@ -1,0 +1,65 @@
+diff --git a/package-lock.json b/package-lock.json
+index e389ce3..2a193f5 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -7740,9 +7740,9 @@
+       }
+     },
+     "node_modules/pixi.js/node_modules/@xmldom/xmldom": {
+-      "version": "0.8.13",
+-      "resolved": "https://registry.npmjs.org/@xmldom/xmldom/-/xmldom-0.8.13.tgz",
+-      "integrity": "sha512-KRYzxepc14G/CEpEGc3Yn+JKaAeT63smlDr+vjB8jRfgTBBI9wRj/nkQEO+ucV8p8I9bfKLWp37uHgFrbntPvw==",
++      "version": "0.8.15",
++      "resolved": "https://registry.npmjs.org/@xmldom/xmldom/-/xmldom-0.8.15.tgz",
++      "integrity": "sha512-/5NV/vDALVFDXgLmfsy9TRCBlKwO2LNBFzpzvb9iIj+jR+eSc6DLYYvVOdivT/jm7MtU6TebYuRmzEOI7w40UA==",
+       "license": "MIT",
+       "engines": {
+         "node": ">=10.0.0"
+diff --git a/src/packages/bgaming/src/bgaming-constants.ts b/src/packages/bgaming/src/bgaming-constants.ts
+index 4851ba3..4381191 100644
+--- a/src/packages/bgaming/src/bgaming-constants.ts
++++ b/src/packages/bgaming/src/bgaming-constants.ts
+@@ -10,10 +10,8 @@ export const JSON_RPC_REQUEST_ID = 1;
+  */
+ export const DEFAULT_SUBUNITS = 100;
+ 
+-// TODO: hardcoded for now — move to env/launch params once the integration is wired up.
+-
+-/** Base URL of the BGaming JSON-RPC endpoint. */
+-export const API_URL = 'https://genecist.nicrancourt.ca/api';
+-
+-/** Player session token used to authorise every call. */
+-export const TOKEN = '7231383e4f10df311df04a27895a4aac';
++/**
++ * BGaming JSON-RPC endpoint. BGaming serves its runner at `/api` on the same domain as the game,
++ * so the URL is relative. In local dev, proxy `/api` to a runner (Vite `server.proxy`).
++ */
++export const API_URL = '/api';
+diff --git a/src/packages/bgaming/src/bgaming-session.ts b/src/packages/bgaming/src/bgaming-session.ts
+index 1dc8182..018d011 100644
+--- a/src/packages/bgaming/src/bgaming-session.ts
++++ b/src/packages/bgaming/src/bgaming-session.ts
+@@ -1,16 +1,17 @@
+-import { DEFAULT_SUBUNITS, TOKEN } from './bgaming-constants';
++import { getSearchParam } from '@/core';
++import { DEFAULT_SUBUNITS } from './bgaming-constants';
+ import type { BGamingCurrencyAttributes, BGamingPurchasedFeature, BGamingUrls } from './api/bgaming-api-entities';
+ 
+ /**
+  * Mutable session state shared between the API client and the response parsers.
+  *
+- * BGaming carries session context on the wire rather than in the URL, so — unlike Stake's
+- * `launchParams` — this is hydrated by {@link authenticateDataParser} from the `init` response
+- * and kept current by the play / end-round parsers.
++ * Apart from the launch token, BGaming carries session context on the wire rather than in the URL,
++ * so — unlike Stake's `launchParams` — this is hydrated by {@link authenticateDataParser} from the
++ * `init` response and kept current by the play / end-round parsers.
+  */
+ class BGamingSession {
+-  /** Player session token used to authorise every JSON-RPC call. */
+-  public token: string = TOKEN;
++  /** Player session token used to authorise every JSON-RPC call; BGaming passes it in the launch URL. */
++  public token: string = getSearchParam('token') || '';
+ 
+   /** Opaque state token returned by the last call; echoed back with the next one. */
+   public stateLock: string | null = null;

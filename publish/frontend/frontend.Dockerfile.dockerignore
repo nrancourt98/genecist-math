@@ -1,0 +1,8 @@
+# Build outputs and caches - regenerated inside the image, never copied from the host.
+node_modules
+dist
+public/assets
+.assetpack
+src/__generated
+.vercel
+*.log
