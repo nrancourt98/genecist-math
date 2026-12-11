@@ -162,6 +162,7 @@
       <select id="liveMode">
         <option value="base">base</option>
         <option value="baseplus">baseplus</option>
+        <option value="feature_spins">feature_spins</option>
         <option value="bonus">bonus</option>
         <option value="super">super</option>
       </select>
@@ -236,13 +237,14 @@
     return { random: values.length === 1 ? values[0] : values };
   }
 
-  // Mirrors playHandler.js's resolveBetMode/PURCHASED_FEATURE_TO_BET_MODE mapping - only
-  // consulted by the backend on a round's first call, ignored afterward.
+  // Mirrors playHandler.js's FEATURE_TO_BET_MODE mapping - only consulted by the backend on
+  // a round's first call, ignored afterward.
   function buildReq(mode, betCents) {
     const req = { bet: betCents, bet_type: "bet" };
-    if (mode === "bonus") req.purchased_feature = "buy_bonus";
-    else if (mode === "super") req.purchased_feature = "buy_super";
-    else if (mode === "baseplus") req.bet_mode = "baseplus";
+    if (mode === "bonus") req.purchased_feature = "bonus_buy";
+    else if (mode === "super") req.purchased_feature = "high_freespin_buy";
+    else if (mode === "feature_spins") req.purchased_feature = "freespin_chance";
+    else if (mode === "baseplus") req.purchased_feature = "bonus_chance";
     return req;
   }
 
@@ -265,7 +267,7 @@
         req: isFreshRound
           ? buildReq(document.getElementById("liveMode").value, parseInt(document.getElementById("liveBet").value, 10))
           : { bet: parseInt(document.getElementById("liveBet").value, 10), bet_type: "bet" },
-        config: { rtp: null, purchased_features: ["buy_bonus", "buy_super"], gamble_limit: null },
+        config: { rtp: null, purchased_features: ["bonus_buy", "high_freespin_buy", "freespin_chance", "bonus_chance"], gamble_limit: null },
         god_data: buildGodData(document.getElementById("liveGod").value),
       };
 

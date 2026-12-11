@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Minimal stand-in for BGaming's real Runner, for manual smoke-testing the backend
-// without it. Drives one or more rounds against a live `play` endpoint. The backend now
-// resolves a complete round (base spin + all freespins) in a single HTTP call and always
-// returns final:true, so each round is always exactly one step. The while-loop below is
-// kept for safety but will always exit after the first iteration.
+// without it. Drives one or more rounds against a live `play` endpoint. The backend
+// resolves a complete round (base spin + all freespins) in the first call: a round
+// without free spins ends there (final:true), a free-spin round takes a second, empty
+// confirm call (see project/backend/src/playHandler.js). The while-loop covers both.
 //
 // Usage:
 //   node devtools/mockRunner.js [--url http://127.0.0.1:4051/api] [--bet 100]
@@ -60,9 +60,9 @@ function parseArgs(argv) {
 
 function buildReq(mode, betCents) {
   const req = { bet: betCents, bet_type: "bet" };
-  if (mode === "bonus") req.purchased_feature = "buy_bonus";
-  else if (mode === "super") req.purchased_feature = "buy_super";
-  else if (mode === "baseplus") req.bet_mode = "baseplus";
+  if (mode === "bonus") req.purchased_feature = "bonus_buy";
+  else if (mode === "super") req.purchased_feature = "high_freespin_buy";
+  else if (mode === "baseplus") req.purchased_feature = "bonus_chance";
   return req;
 }
 
@@ -106,7 +106,7 @@ async function playOneRound(args, roundIndex) {
       round,
       game,
       req,
-      config: { rtp: null, purchased_features: ["buy_bonus", "buy_super"], gamble_limit: null },
+      config: { rtp: null, purchased_features: ["bonus_buy", "high_freespin_buy", "freespin_chance", "bonus_chance"], gamble_limit: null },
       god_data: args.god === "random" ? { random: randomUint32() } : godData,
     };
 

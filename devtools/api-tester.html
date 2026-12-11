@@ -445,17 +445,17 @@ body {
         <button class="btn btn-primary" onclick="doInit()">Init Session</button>
         <div class="sep"></div>
         <button class="btn btn-ghost" onclick="startPlay({label:'base'})">Base <span class="mode-cost">1×</span></button>
-        <button class="btn btn-ghost" onclick="startPlay({betMode:'baseplus',label:'baseplus'})">Baseplus <span class="mode-cost">1.25×</span></button>
-        <button class="btn btn-ghost" onclick="startPlay({purchasedFeature:'buy_chance',label:'feature spins'})">Feature Spins <span class="mode-cost">20×</span></button>
-        <button class="btn btn-ghost" onclick="startPlay({purchasedFeature:'buy_bonus',label:'bonus'})">Bonus <span class="mode-cost">100×</span></button>
-        <button class="btn btn-ghost" onclick="startPlay({purchasedFeature:'buy_bonus_and_chance',label:'super'})">Super <span class="mode-cost">300×</span></button>
+        <button class="btn btn-ghost" onclick="startPlay({purchasedFeature:'bonus_chance',label:'ante bet'})">Ante Bet <span class="mode-cost">1.25×</span></button>
+        <button class="btn btn-ghost" onclick="startPlay({purchasedFeature:'freespin_chance',label:'mutation spins'})">Mutation Spins <span class="mode-cost">20×</span></button>
+        <button class="btn btn-ghost" onclick="startPlay({purchasedFeature:'bonus_buy',label:'bonus'})">Bonus <span class="mode-cost">100×</span></button>
+        <button class="btn btn-ghost" onclick="startPlay({purchasedFeature:'high_freespin_buy',label:'super'})">Super <span class="mode-cost">300×</span></button>
         <div class="sep"></div>
         <button class="btn btn-ghost" id="continueBtn" disabled onclick="continuePlay()">Next Step</button>
         <button class="btn btn-danger" onclick="resetRound()">Reset</button>
       </div>
       <div class="alias-note">
-        Runner_cli dev aliases: <code>buy_chance</code> → feature_spins &nbsp;·&nbsp; <code>buy_bonus</code> → bonus &nbsp;·&nbsp; <code>buy_bonus_and_chance</code> → super
-        &nbsp;|&nbsp; Production names: <code>buy_feature_spins</code> / <code>buy_bonus</code> / <code>buy_super</code>
+        <code>purchased_feature</code>: <code>bonus_chance</code> → baseplus &nbsp;·&nbsp; <code>freespin_chance</code> → feature_spins &nbsp;·&nbsp; <code>bonus_buy</code> → bonus &nbsp;·&nbsp; <code>high_freespin_buy</code> → super
+        &nbsp;|&nbsp; each must be in the session's <code>purchased_features</code>
       </div>
     </div>
   </div>

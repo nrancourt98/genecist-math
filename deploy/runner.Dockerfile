@@ -1,5 +1,7 @@
-# Wraps BGaming's runner_cli binary (vendored at docs/runner_cli-x86_64-unknown-linux-gnu)
-# in its own image, purely for our self-hosted dev/staging deployment - this image is
+# Wraps BGaming's runner_cli binary (vendored at docs/runner_cli-x86_64-unknown-linux-gnu;
+# since 2026-12-10 the 15 October build from BGaming's reference pack, sha256 214b0d9e...,
+# which takes BGaming's purchased_feature keys - bonus_buy, high_freespin_buy, ... - and
+# refuses any key the session's purchased_features doesn't list) in its own image, purely for our self-hosted dev/staging deployment - this image is
 # never seen or run by BGaming; their platform runs its own copy of the real runner once
 # the game is actually submitted. See deploy/README.md.
 #

@@ -1,18 +1,25 @@
-// The `play` JSON-RPC method. Resolves a complete round in two steps so the frontend
-// can control pacing:
+// The `play` JSON-RPC method. Every call resolves a complete round (resolveFullRound) and
+// returns all of its events, with the bet charged and the whole win credited in finance.
 //
-// Step 1 — computation: resolveFullRound runs, all events returned with final: false.
-//   Bet is charged and full win credited in finance. A small sentinel stored in `round`
-//   keeps the runner's lock open until the frontend is ready to commit.
+// A round without free spins (a regular spin, Switch Spins included) ends there:
+// final: true, round: {}. One play call per spin, as BGaming requires for base-game spins
+// (QA report, 2026-12: two calls are for multi-step bonus games only).
+//
+// A round with free spins (triggered or bought) stays open, in two steps:
+//
+// Step 1 — computation: final: false. A small sentinel stored in `round` keeps the
+//   runner's lock open while the frontend plays the free spins out.
 //
 // Step 2 — confirm: frontend sends a second play call after finishing animations.
 //   Backend detects awaiting_confirm, returns final: true with round: {} and
 //   win_change: 0 (already applied in step 1). Runner releases the round lock.
 //
 // Disconnect recovery: if the player disconnects between steps, the runner preserves
-// the sentinel in state_lock. On re-init, state.awaiting_confirm === true tells the
-// frontend to skip animations and fire the confirm call immediately, echoing
-// state.winChangeCents for any summary display.
+// the sentinel in state_lock. On re-init, the runner returns the open round, and the
+// frontend finishes it with the confirm call.
+//
+// The frontend sends the confirm call only when step 1 says final: false, so it follows
+// whichever shape the backend picks.
 
 const {
   resolveFullRound,
@@ -26,31 +33,49 @@ const {
 const { createRemoteRng } = require("./rng/rngClient");
 const { maybeCreateGodRng } = require("./godMode");
 
-// Our own custom req fields (BGaming's docs explicitly allow custom req fields - see
-// docs/architecture.md's judgment-call log):
-// - req.purchased_feature: selects a buy-feature mode. BGaming's docs allow custom values
-//   here (see bgaming-compliance.md "Buy-bonus"), so we use our own names in production.
-//   The local runner_cli dev tool only accepts buy_bonus/buy_chance/buy_bonus_and_chance,
-//   so those are mapped as aliases for dev testing (same internal modes, different wire name).
-// - req.bet_mode: "baseplus" - opts a *normal* (non-buy) round into the ante-bet mode
-//   with boosted free-spin odds. Defaults to "base" when absent/unrecognized.
-const PURCHASED_FEATURE_TO_BET_MODE = {
-  // Production custom names (used when connecting to BGaming's hosted runner)
-  buy_feature_spins: "feature_spins", // $20 - R-mode FS, natural reels
-  buy_bonus:         "bonus",          // $100 - R-mode FS, buy-enhanced reels
-  buy_super:         "super",          // $300 - S-mode FS, buy-enhanced reels
-  // runner_cli dev-testing aliases (runner_cli whitelist only accepts these three names)
-  buy_chance:           "feature_spins", // maps to feature_spins in dev
-  buy_bonus_and_chance: "super",         // maps to super in dev
+// req.purchased_feature carries one of BGaming's feature keys (Technical Documentation,
+// "Buy bonus"; QA report 2026-12), on every round that uses a feature: once for a buy, on
+// each spin for a "chance" mode. The operator enables each key per session in
+// config.purchased_features, and a key that isn't enabled is refused.
+const FEATURE_TO_BET_MODE = {
+  bonus_buy:         "bonus",         // Regular Bonus buy, 100x: R-mode free spins, buy reels
+  high_freespin_buy: "super",         // Super Bonus buy, 300x: S-mode free spins, buy reels
+  freespin_chance:   "feature_spins", // Mutation Spins, 20x a spin: a switch drop on every spin
+  bonus_chance:      "baseplus",      // Ante Bet, 1.25x a spin: better free-spin chance
+};
+// BGaming keys Genecist has no feature for: freespin_buy, freespin_and_bonus_chance.
+
+// The names frontend 1.0.3 and older sent (runner_cli's old example names, our own buy_*
+// names, and the custom req.bet_mode "baseplus" for the ante), read as the BGaming key for
+// the same feature, so an older frontend keeps working while BGaming's environments update.
+// Remove once no environment runs a frontend older than 1.0.4.
+const LEGACY_FEATURE_KEYS = {
+  buy_bonus:            "bonus_buy",
+  buy_super:            "high_freespin_buy",
+  buy_bonus_and_chance: "high_freespin_buy",
+  buy_feature_spins:    "freespin_chance",
+  buy_chance:           "freespin_chance",
 };
 
-function resolveBetMode(req) {
-  if (req.purchased_feature) {
-    const mode = PURCHASED_FEATURE_TO_BET_MODE[req.purchased_feature];
-    if (!mode) throw new Error(`Unknown purchased_feature: ${req.purchased_feature}`);
-    return mode;
+// The BGaming feature key the request asks for, or null for a plain spin.
+function requestedFeature(req) {
+  if (req.purchased_feature) return LEGACY_FEATURE_KEYS[req.purchased_feature] ?? req.purchased_feature;
+  if (req.bet_mode === "baseplus") return "bonus_chance";
+  return null;
+}
+
+// The engine bet mode for a round's first call. `enabled` is config.purchased_features; the
+// check is skipped only if the runner sends no list at all. A legacy name passes when the list
+// holds either it or its BGaming key (an old runner config lists the old names).
+function resolveBetMode(req, enabled) {
+  const feature = requestedFeature(req);
+  if (!feature) return "base";
+  const mode = FEATURE_TO_BET_MODE[feature];
+  if (!mode) throw new Error(`Unknown purchased_feature: ${req.purchased_feature}`);
+  if (Array.isArray(enabled) && !enabled.includes(feature) && !enabled.includes(req.purchased_feature)) {
+    throw new Error(`purchased_feature ${feature} is not enabled for this session`);
   }
-  return req.bet_mode === "baseplus" ? "baseplus" : "base";
+  return mode;
 }
 
 async function handlePlay(params) {
@@ -76,19 +101,22 @@ async function handlePlay(params) {
   // config.rtp picks the RTP profile (see engine/config/rtpProfiles.js); it's stored in the
   // round state, so a resumed round keeps the profile it started with.
   const roundState = fresh
-    ? createInitialRoundState(resolveBetMode(req), betAmountCents, resolveRtpProfile(config?.rtp))
+    ? createInitialRoundState(resolveBetMode(req, config?.purchased_features), betAmountCents, resolveRtpProfile(config?.rtp))
     : round;
 
   const isBonusMode = roundState.betMode === "bonus" || roundState.betMode === "super";
   const rng = maybeCreateGodRng(god_data) || (await createRemoteRng(isBonusMode ? 800 : 600));
 
+  // Read before resolving: a round resumed mid-feature has no freeSpinTrigger of its own.
+  const resumesFreeSpins = roundState.phase === "freespins";
   const { events, winDeltaCenti } = resolveFullRound(roundState, rng);
+  const hasFreeSpins = resumesFreeSpins || events.some((e) => e.type === "freeSpinTrigger");
 
   const winChangeCents = centiMultiplierToCents(winDeltaCenti, roundState.betAmountCents);
   const costMultiplier = BET_MODE_COST_MULTIPLIER[roundState.betMode];
 
   return {
-    round: { awaiting_confirm: true, betAmountCents: roundState.betAmountCents, winChangeCents },
+    round: hasFreeSpins ? { awaiting_confirm: true, betAmountCents: roundState.betAmountCents, winChangeCents } : {},
     game: game || {},
     finance: [{
       type: "betting",
@@ -97,7 +125,7 @@ async function handlePlay(params) {
       win_change: winChangeCents,
     }],
     resp: { events, bet: roundState.betAmountCents, totalWin: winChangeCents },
-    final: false,
+    final: !hasFreeSpins,
   };
 }
 

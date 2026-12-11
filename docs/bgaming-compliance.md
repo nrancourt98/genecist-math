@@ -22,7 +22,7 @@ BGaming's hosted **Runner** owns everything else: balance ledger, session, the `
   req: {
     bet: integer,                    // smallest currency unit (cents), always cast to integer
     bet_type: "bet" | "freebet",
-    purchased_feature?: string,      // e.g. our own "buy_bonus" / "buy_super" values
+    purchased_feature?: string,      // one of BGaming's feature keys, e.g. "bonus_buy" (see Buy-bonus)
     ...custom fields allowed
   },
   config: {
@@ -77,8 +77,19 @@ From the Pre-Submission Checklist: *"Financial info must be received at every st
 
 ## Buy-bonus
 
-- Triggered via `req.purchased_feature`. BGaming's own example games use an enum of `"buy_bonus" | "buy_chance" | "buy_bonus_and_chance"`, but the docs explicitly allow custom fields in `req` — we're free to define our own values (e.g. `"buy_bonus"` for the 100×/R-mode buy, `"buy_super"` for the 300×/S-mode buy).
-- On a buy-feature round: `finance.bet = -(req.bet * bonus_multiplier)` where `bonus_multiplier` is the mode's cost multiplier (100 or 300). The frontend (not our concern) is expected to hide buy-bonus buttons when the relevant value isn't present in `config.purchased_features`.
+- Triggered via `req.purchased_feature`, which must be one of BGaming's keys: `bonus_buy`, `bonus_chance`, `freespin_buy`, `high_freespin_buy`, `freespin_chance`, `freespin_and_bonus_chance` (Technical Documentation, "Buy bonus"; BGaming QA, 2026-12, severity Blocker: custom or older names are not supported). A round that carries one is marked as a bonus round.
+- Genecist uses four (`playHandler.js` `FEATURE_TO_BET_MODE`):
+
+  | Key | Feature | Engine mode | Cost | Sent |
+  |---|---|---|---|---|
+  | `bonus_buy` | Regular Bonus buy | `bonus` | 100× | once, on the round's first call |
+  | `high_freespin_buy` | Super Bonus buy | `super` | 300× | once, on the round's first call |
+  | `freespin_chance` | Mutation Spins | `feature_spins` | 20× | on every spin with it on |
+  | `bonus_chance` | Ante Bet | `baseplus` | 1.25× | on every spin with it on |
+
+- `config.purchased_features` lists the keys the operator enabled for the session. The frontend shows a feature only when its key is listed (the Buy Features button only when at least one of `bonus_buy`, `high_freespin_buy`, `freespin_chance` is; the Ante Bet switch only with `bonus_chance`). BGaming's runner refuses a key that isn't listed, and the backend refuses it too.
+- The backend still reads what frontend 1.0.3 and older sent (`buy_bonus`, `buy_bonus_and_chance`, `buy_chance`, the custom `req.bet_mode: "baseplus"`) as the matching key, so an older frontend keeps working while environments update. The current runner refuses the old `buy_*` names itself; `bet_mode` gets through, and the backend checks it against `bonus_chance`.
+- On a buy-feature round: `finance.bet = -(req.bet * cost)`, with the mode's cost multiplier from the table.
 
 ## FreeBets
 

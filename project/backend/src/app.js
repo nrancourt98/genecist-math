@@ -3,9 +3,10 @@
 
 const express = require("express");
 const { handlePlay } = require("./playHandler");
+const { handleInit } = require("./initHandler");
 const { ENABLED: GOD_MODE_ENABLED } = require("./godMode");
 
-const HANDLERS = { play: handlePlay };
+const HANDLERS = { play: handlePlay, init: handleInit };
 
 function createApp() {
   const app = express();

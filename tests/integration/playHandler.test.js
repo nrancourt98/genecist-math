@@ -15,7 +15,7 @@ function startServer() {
   });
 }
 
-async function callPlay(baseUrl, params, id = 1) {
+async function callPlayRaw(baseUrl, params, id = 1) {
   const response = await fetch(`${baseUrl}/api`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -25,9 +25,17 @@ async function callPlay(baseUrl, params, id = 1) {
   assert.equal(response.status, 200);
   assert.equal(body.jsonrpc, "2.0");
   assert.equal(body.id, id);
+  return body;
+}
+
+async function callPlay(baseUrl, params, id = 1) {
+  const body = await callPlayRaw(baseUrl, params, id);
   assert.ok(body.result, `expected a result, got ${JSON.stringify(body)}`);
   return body.result;
 }
+
+// Every BGaming feature key Genecist implements, as a session with all of them enabled sends.
+const ALL_FEATURES = ["bonus_buy", "high_freespin_buy", "freespin_chance", "bonus_chance"];
 
 // A large raw value so every randInt(N) derived from it (N up to a few thousand) lands
 // on a non-zero quotient - keeps switch-spin drops from firing on every single spin
@@ -52,7 +60,7 @@ function rawForStripRow(row, stripLen) {
   return Math.floor((row + 0.5) * 2 ** 32 / stripLen);
 }
 
-async function runRoundOverHttp(baseUrl, req, godData = { random: SAFE_GOD_VALUE }) {
+async function runRoundOverHttp(baseUrl, req, godData = { random: SAFE_GOD_VALUE }, enabled = ALL_FEATURES) {
   let round = {};
   let game = {};
   let final = false;
@@ -66,7 +74,7 @@ async function runRoundOverHttp(baseUrl, req, godData = { random: SAFE_GOD_VALUE
       round,
       game,
       req: steps === 0 ? req : { ...req, purchased_feature: undefined },
-      config: { rtp: null, purchased_features: [], gamble_limit: null },
+      config: { rtp: null, purchased_features: enabled, gamble_limit: null },
       god_data: godData,
     });
     if (steps === 0) firstResult = result;
@@ -102,11 +110,32 @@ test("unknown method returns a JSON-RPC error instead of crashing", async () => 
   }
 });
 
-test("base mode: round resumes correctly across steps, bet charged once, round resets to {} when final", async () => {
+test("init (proxy_init) returns the math version: the backend's package.json version", async () => {
   const server = await startServer();
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
   try {
-    const { firstResult, finalRound } = await runRoundOverHttp(baseUrl, { bet: 100, bet_type: "bet" });
+    const response = await fetch(`${baseUrl}/api`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      // What runner_cli sends with proxy_init: true (seen 2026-12-11).
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "init", params: { game: {}, round: {}, config: { rtp: "96", purchased_features: [] } } }),
+    });
+    const body = await response.json();
+    assert.deepEqual(body.result, { math_version: require("../../project/backend/package.json").version });
+  } finally {
+    server.close();
+  }
+});
+
+test("base mode: a regular spin is one play call - bet and win in it, final: true, round {}", async () => {
+  const server = await startServer();
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const { steps, firstResult, finalRound } = await runRoundOverHttp(baseUrl, { bet: 100, bet_type: "bet" });
+    assert.equal(steps, 1, "a spin without free spins must settle in a single play call");
+    assert.equal(firstResult.final, true);
+    assert.ok(firstResult.resp.events.some((e) => e.type === "reveal"));
+    assert.equal(firstResult.resp.totalWin, firstResult.finance[0].win_change);
     assert.equal(firstResult.finance[0].bet, -100); // base mode: 1x cost multiplier
     assert.equal(firstResult.finance[0].base, 100);
     assert.deepEqual(finalRound, {});
@@ -115,20 +144,86 @@ test("base mode: round resumes correctly across steps, bet charged once, round r
   }
 });
 
-test("baseplus mode: charges the 1.25x ante cost on the first step only", async () => {
+test("bonus_chance (Ante Bet): charges the 1.25x ante cost, one play call", async () => {
   const server = await startServer();
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
   try {
-    const { firstResult } = await runRoundOverHttp(baseUrl, { bet: 100, bet_type: "bet", bet_mode: "baseplus" });
+    const { steps, firstResult } = await runRoundOverHttp(baseUrl, { bet: 100, bet_type: "bet", purchased_feature: "bonus_chance" });
+    assert.equal(steps, 1);
+    assert.equal(firstResult.final, true);
     assert.equal(firstResult.finance[0].bet, -125);
   } finally {
     server.close();
   }
 });
 
+test("freespin_chance (Mutation Spins): charges 20x and always drops a switch symbol", async () => {
+  const server = await startServer();
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const { firstResult } = await runRoundOverHttp(baseUrl, { bet: 100, bet_type: "bet", purchased_feature: "freespin_chance" });
+    assert.equal(firstResult.finance[0].bet, -2000);
+    assert.ok(firstResult.resp.events.some((e) => e.type === "newSwitch"), "a Mutation Spin must start Switch Spins");
+  } finally {
+    server.close();
+  }
+});
+
+test("feature keys follow config.purchased_features: a key not enabled, or not Genecist's, is refused", async () => {
+  const server = await startServer();
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const play = (req, enabled) =>
+    callPlayRaw(baseUrl, {
+      round: {},
+      game: {},
+      req: { bet: 100, bet_type: "bet", ...req },
+      config: { rtp: null, purchased_features: enabled, gamble_limit: null },
+      god_data: { random: SAFE_GOD_VALUE },
+    });
+  try {
+    for (const feature of ALL_FEATURES) {
+      const others = ALL_FEATURES.filter((f) => f !== feature);
+      const body = await play({ purchased_feature: feature }, others);
+      assert.match(body.error?.message ?? "", /not enabled/, `${feature} must be refused when not enabled`);
+      assert.equal(body.result, undefined);
+    }
+    // The old ante field is the same feature as bonus_chance.
+    assert.match((await play({ bet_mode: "baseplus" }, ["bonus_buy"])).error?.message ?? "", /not enabled/);
+    // Keys BGaming defines but Genecist has no feature for.
+    for (const feature of ["freespin_buy", "freespin_and_bonus_chance"]) {
+      assert.match((await play({ purchased_feature: feature }, [feature])).error?.message ?? "", /Unknown purchased_feature/);
+    }
+    // A plain spin needs nothing enabled.
+    assert.equal((await play({}, [])).result.final, true);
+  } finally {
+    server.close();
+  }
+});
+
+test("names sent by frontend 1.0.3 and older still play the same features", async () => {
+  const server = await startServer();
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    for (const [req, cost] of [
+      [{ purchased_feature: "buy_bonus" }, -10000],
+      [{ purchased_feature: "buy_bonus_and_chance" }, -30000],
+      [{ purchased_feature: "buy_chance" }, -2000],
+      [{ bet_mode: "baseplus" }, -125],
+    ]) {
+      const { firstResult } = await runRoundOverHttp(baseUrl, { bet: 100, bet_type: "bet", ...req });
+      assert.equal(firstResult.finance[0].bet, cost, JSON.stringify(req));
+    }
+    // An old runner config lists the old names: they count as enabled too.
+    const { firstResult } = await runRoundOverHttp(baseUrl, { bet: 100, bet_type: "bet", purchased_feature: "buy_bonus" }, undefined, ["buy_bonus"]);
+    assert.equal(firstResult.finance[0].bet, -10000);
+  } finally {
+    server.close();
+  }
+});
+
 for (const [feature, costMultiplier] of [
-  ["buy_bonus", 100],
-  ["buy_super", 300],
+  ["bonus_buy", 100],
+  ["high_freespin_buy", 300],
 ]) {
   test(`${feature}: charges the buy-in cost upfront and runs a multi-step free-spin round to completion`, async () => {
     const server = await startServer();
@@ -156,12 +251,12 @@ for (const [feature, costMultiplier] of [
       assert.ok(firstStepTypes.includes("setTotalWin"));
       const trigger = firstResult.resp.events.find((e) => e.type === "freeSpinTrigger");
       assert.equal(trigger.totalFs, 10);
-      assert.equal(trigger.positions.length, feature === "buy_bonus" ? 3 : 4);
+      assert.equal(trigger.positions.length, feature === "bonus_buy" ? 3 : 4);
 
       // selectedMode fires as the feature begins (immediately after freeSpinTrigger in the stream).
       assert.ok(firstStepTypes.includes("selectedMode"), "events must include selectedMode announcing the entry mode");
       const selectedMode = firstResult.resp.events.find((e) => e.type === "selectedMode");
-      assert.equal(selectedMode.mode, feature === "buy_bonus" ? "R" : "S");
+      assert.equal(selectedMode.mode, feature === "bonus_buy" ? "R" : "S");
 
       // freeSpinEnd + finalWin close the event stream in step 1 (not the confirm step).
       assert.deepEqual(
@@ -218,6 +313,10 @@ test("a switch-spin drop on base mode's first spin emits newSwitch + newSwitchSp
     assert.ok(newSwitch, `expected a newSwitch event, got types: ${result.resp.events.map((e) => e.type)}`);
     assert.deepEqual(newSwitch.info, { spins: 1, wild: true, switch_symbols: ["L1"] });
     assert.equal(newSwitchSpins.spins, 1);
+    // Switch Spins are part of the regular spin: still a single play call.
+    assert.ok(!result.resp.events.some((e) => e.type === "freeSpinTrigger"));
+    assert.equal(result.final, true, "a spin with Switch Spins and no free spins settles in one call");
+    assert.deepEqual(result.round, {});
   } finally {
     server.close();
   }

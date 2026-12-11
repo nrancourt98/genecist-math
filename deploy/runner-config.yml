@@ -11,6 +11,10 @@ backend:
   # localhost port (127.0.0.1:4051 → backend container's port 80). Avoids Erlang/OTP's
   # DNS resolver which doesn't reliably resolve Docker compose service names.
   url: "http://127.0.0.1:4051/api"
+  # The runner calls the backend's `init` on every frontend init and replay and passes its
+  # answer, {math_version}, to the frontend as `resp`. On BGaming's environments it's off by
+  # default: BGaming has to turn it on for Genecist.
+  proxy_init: true
 
 sessions:
   # Placeholder dev session/token - swap the key below for your own random hex string
@@ -25,11 +29,13 @@ sessions:
     bet_limits: [50, 100, 200, 500, 1000, 2000]
     freebets_limits: [50, 100, 200, 500, 1000, 2000]
     default_bet: 100
-    # runner_cli only accepts: buy_bonus / buy_chance / buy_bonus_and_chance.
-    # Production (BGaming's hosted runner) accepts our own custom names too - see
-    # bgaming-compliance.md "Buy-bonus" and playHandler.js PURCHASED_FEATURE_TO_BET_MODE.
-    # Dev-testing aliases: buy_chance → feature_spins ($20), buy_bonus_and_chance → super ($300).
-    purchased_features: ["buy_bonus", "buy_chance", "buy_bonus_and_chance"]
+    # BGaming's feature keys (playHandler.js FEATURE_TO_BET_MODE): bonus_buy = Regular Bonus
+    # buy (100x), high_freespin_buy = Super Bonus buy (300x), freespin_chance = Mutation Spins
+    # (20x a spin), bonus_chance = Ante Bet (1.25x a spin). The frontend shows only the ones
+    # listed here, and the runner and backend refuse the others. Needs the runner_cli build
+    # vendored since 2026-12-10 (sha256 214b0d9e...): the older one refused these keys and only
+    # took buy_bonus / buy_chance / buy_bonus_and_chance, which frontend 1.0.3 and older send.
+    purchased_features: ["bonus_buy", "high_freespin_buy", "freespin_chance", "bonus_chance"]
     balance: 1000000
     rtp: "96"
 
