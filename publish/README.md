@@ -4,7 +4,7 @@ BGaming takes two images, pushed to their Harbor registry under `ex_rabbit_gamin
 
 | Image | Built from | Published |
 |---|---|---|
-| `backend` | `project/backend/Dockerfile`, this repo | `1.0.0`, 2026-10-28, commit 0ff36a4 |
+| `backend` | `project/backend/Dockerfile`, this repo | `1.0.1` + `latest`, 2026-12-11, commit 909bc5f (BGaming QA patch: one play call per regular spin, BGaming feature keys, version log, `init` → `math_version`); digest `sha256:bcbfc18362bc…`<br>`1.0.0`, 2026-10-28, commit 0ff36a4 |
 | `frontend` | `publish/frontend/frontend.Dockerfile`, the frontend dev's source | `1.0.3` + `latest`, 2026-11-18, the frontend repo's Dockerfile at `bg-gaming-preparation` 9b93cd0 (replay); digest `sha256:61b293ba65fe…`<br>`1.0.2`, 2026-11-17, the frontend repo's own Dockerfile at BlondeRabbit/genecist `bg-gaming-preparation` 8e9371c (patch merged, none applied); digest `sha256:e37a42aef2ad…`<br>`1.0.1`, 2026-11-11, source received 2026-11-11 + `frontend/bgaming-launch-params.patch`; digest `sha256:7e3897d7f77b…`<br>`1.0.0`, 2026-10-28, source received 2026-10-23 + the same patch |
 
 Both are built for `linux/amd64`. Bump the version tag for every new push; don't overwrite a published one.
