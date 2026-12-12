@@ -1,99 +1,82 @@
-# Self-hosted dev/staging deployment
+# Genecist dev server
 
-Gives a frontend developer a publicly-reachable API to build against, hosted on your own
-server behind your existing nginx + domain. **Not** BGaming's actual submission pipeline -
-that's a separate, much simpler step (`docker build` + `docker image push` straight from
-`project/backend/Dockerfile`, once you have hyper-hive registry access). Nothing in this
-`deploy/` directory is ever seen or run by BGaming; it's purely our own infrastructure.
-
-## The architecture (important - the frontend does NOT call our backend directly)
+A runner and backend for the frontend dev and testers to play against: BGaming's dev runner
+(`runner_cli`) in front of this repo's backend, the same arrangement as BGaming's platform. It's
+our own infrastructure, never seen by BGaming; their images are built and pushed per
+`publish/README.md`.
 
 ```
-Frontend  <-->  runner_cli (BGaming's "Runner")  <-->  our backend (project/backend)
+Frontend  <-->  runner_cli  <-->  our backend (project/backend)
+                (/api, sessions, balances, RNG, admin UI)
 ```
 
-`runner_cli` is BGaming's local/self-hosted implementation of their Runner service. It is
-the thing with a public API (`init`/`info`/`play`/`replay`, token/session-based) - a
-frontend talks to *it*, never to our backend. It also bundles two things our backend
-depends on:
+The frontend talks only to the runner, at `/api` on its own domain. The runner calls the
+backend, and the backend calls the runner's bundled RNG service. The backend runs with
+`ENABLE_GOD_MODE=1`, so the runner's god mode and the cheat presets work.
 
-- **The RNG microservice** our backend calls for every real (non-godmode) random draw.
-  This is why `RNG_URL`'s default in `project/backend/src/rng/rngClient.js` already points
-  at `http://localhost:4002/api` - that's runner_cli's own documented local default, not a
-  coincidence.
-- **A session/God-mode admin web UI**, on the same host:port as its main API - lets you
-  force RNG outcomes and issue freebets per session. Since this deployment is fully public
-  (your choice), that admin surface is reachable by anyone with the URL too. Fine for a
-  pre-release, no-real-money dev environment; revisit if that ever changes.
+## The stack (`docker-compose.yml`)
 
-Our backend's `/api` route is purely an internal contract between runner_cli and our Node
-service - `runner_cli`'s `config.yml` (`backend.url`) is what wires them together, and the
-compose network's internal DNS (`http://backend:80/api`) keeps that connection off the
-public internet entirely - only `runner_cli`'s port is ever exposed.
+| Service | Built from | Ports (host, 127.0.0.1 only) |
+|---|---|---|
+| `runner` | `runner.Dockerfile`: `docs/runner_cli-x86_64-unknown-linux-gnu` (the 15 October build, sha256 `214b0d9e…`) + `runner-config.yml` | `8111` → game API (4001), `8112` → admin UI (4000) |
+| `backend` | `project/backend/Dockerfile` | none: it shares the runner's network namespace and listens on 4051 there |
 
-## What's unverified
+Ports are Genecist's slot in bgaming-platform's `docs/demo-hosting.md`; set the `API_PORT` and
+`ADMIN_PORT` stack variables to change them. Nothing is published on 0.0.0.0, so only a
+reverse proxy on the host and SSH tunnels reach the stack. `pull_policy: build` makes every
+`up` (and every Dockhand redeploy) rebuild from the current commit. There are no bind mounts.
 
-Neither Docker nor WSL is available on the machine this was drafted on, so **none of this
-has actually been run yet** - everything below is built directly from BGaming's Technical
-Documentation PDF and the sample game's `config.yml`/README, not from observed behavior.
-Specifically unverified, in rough order of "most likely to need a tweak":
+## Deploying on a server with Dockhand and NPMplus
 
-1. **`runner_cli`'s exact CLI flags** (`-p`/`-c`/`-b` in `deploy/runner.Dockerfile`'s
-   `CMD`) - taken from the PDF's one documented example. Run `docker compose run --rm
-   runner runner_cli --help` (override the entrypoint's default args) on your server to
-   confirm the real flag names before trusting this blindly.
-2. **The RNG service's port** (`4002`, used in `docker-compose.yml`'s `RNG_URL`) - only
-   confirmed as the documented *localhost* default, not confirmed reachable via the
-   compose service name in a multi-container setup. Check `docker compose logs runner` for
-   what it actually binds.
-3. **`runner.Dockerfile`'s base image** (`debian:bookworm-slim` + `ca-certificates`) - a
-   reasonable guess for a stripped Rust-style Linux binary, not confirmed against this
-   specific file. If the container exits immediately, `docker compose logs runner` should
-   point at a missing shared library.
+The server setup (Docker, ufw, NPMplus, Dockhand, a read-only GitHub credential) is in
+bgaming-platform's `docs/demo-hosting.md`. Then:
 
-None of these are exotic risks - just genuinely unverifiable without a machine that can
-run Linux binaries, which this one can't. Budget some iteration time on the server.
-
-## Setup steps (on your server, with Docker already installed)
-
-1. `git pull` (or however you get this repo onto the server).
-2. Pick a real session token: edit `deploy/runner-config.yml`, rename the placeholder
-   `dev0000000000000000000000000001` session key to your own random hex string, and adjust
-   `bet_limits`/`default_bet`/`currency` if the placeholders don't suit you.
-3. Build and start:
+1. **Game stack.** In Dockhand, a Git stack on this repo, branch `main`, compose path
+   `deploy/docker-compose.yml`. Deploy, then check on the server:
    ```sh
-   docker compose -f deploy/docker-compose.yml up -d --build
+   curl -s http://127.0.0.1:8111/api -H 'content-type: application/json' \
+     -d '{"jsonrpc":"2.0","id":1,"method":"init","params":{"token":"7231383e4f10df311df04a27895a4aac"}}'
    ```
-4. Check both containers came up clean:
-   ```sh
-   docker compose -f deploy/docker-compose.yml logs -f
-   ```
-5. Smoke-test locally on the server before wiring up nginx:
-   ```sh
-   curl -X POST http://127.0.0.1:4001/api -H 'content-type: application/json' \
-     -d '{"jsonrpc":"2.0","id":1,"method":"init","params":{"token":"<your token from step 2>"}}'
-   ```
-   Expect a JSON result with `balance`/`config`/etc. - not a connection error.
+   Expect a `result` with the balance, the four feature keys in `config.purchased_features`,
+   and `resp: {"math_version": ...}`.
+2. **Frontend stack.** A Git stack on the frontend repo, built from its `Dockerfile`, serving
+   on 127.0.0.1:8110. It needs a compose file in that repo (bgaming-platform's
+   `templates/frontend/deploy/compose.yaml`, stack variable `WEB_PORT=8110`).
+3. **NPMplus proxy host** for the domain: `/` → `http://127.0.0.1:8110` (frontend),
+   custom location `/api` → `http://127.0.0.1:8111` (runner), with the path kept.
+4. Open `https://<domain>/?token=<session token>`.
 
-   Confirmed port map (discovered by running the binary - two separate ports, not one):
-   - **4001** — game-facing JSON-RPC API (`init`/`info`/`play`/`replay`) — proxied by nginx
-   - **4000** — runner admin UI (sessions, god mode, freebets) — keep internal/SSH-tunnel
-   - **4002** — RNG microservice (internal only, called by the backend container)
-6. Copy `deploy/nginx-runner.conf.example` into your nginx sites, replace
-   `api-dev.your-domain.example` and the `ssl_certificate` paths with your real values,
-   enable the site, `nginx -t && systemctl reload nginx`.
-7. Give your frontend dev: the public URL (e.g. `https://api-dev.your-domain.example`) and
-   the session token from step 2. They call `init`/`play` against it per BGaming's Runner
-   API (Technical Documentation PDF, "API Description" section) - same contract a real
-   BGaming-hosted frontend would use.
+Without Dockhand, the same stack runs by hand from the repo root:
+`docker compose -f deploy/docker-compose.yml up -d --build`.
 
-## Updating after an engine/backend change
+## Sessions
+
+Sessions live in `runner-config.yml`; each key is a session token (open the game with
+`?token=<key>`), with its own balance, bets, enabled features and RTP. Give each tester their
+own: two people on one session share a balance and fight over `state_lock`. Session state is in
+memory and resets when the runner restarts. A config change takes effect on the next redeploy.
+
+The config also sets `proxy_init: true`, so the runner sends the backend's `math_version` to the
+frontend on `init`. On BGaming's environments that's off until BGaming turns it on.
+
+## Admin UI
+
+The runner's admin page (sessions, god mode, freebets) is on 8112, localhost only. From your
+machine:
 
 ```sh
-git pull
-docker compose -f deploy/docker-compose.yml up -d --build backend
+ssh -L 8112:127.0.0.1:8112 <user>@<server>
+# then open http://localhost:8112
 ```
 
-Only `backend` needs rebuilding for engine/backend code changes - `runner` only needs a
-rebuild if `deploy/runner-config.yml` changes (new session, different bet limits, etc.) or
-the vendored `runner_cli` binary itself is replaced with a newer build.
+## Updating
+
+Push to `main`, then **Redeploy** the stack in Dockhand (or `git pull` and the `up` command
+above). Both images rebuild; unchanged layers come from the cache.
+
+## The old server (genecist.nicrancourt.ca)
+
+It ran an earlier version of this stack with host networking, its runner on host ports
+4000-4002 behind plain nginx (`nginx-runner.conf.example`). Redeploying it from this version
+moves the API to 127.0.0.1:8111, so point nginx's `proxy_pass` there, or set `API_PORT=4001`
+and `ADMIN_PORT=4000` to keep the old ports.

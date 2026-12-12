@@ -28,7 +28,7 @@ server {
         # Do NOT add Access-Control-Allow-Origin here — runner_cli already sends it on every
         # response. Duplicating it causes browsers to reject the response as invalid CORS.
 
-        proxy_pass http://127.0.0.1:4001; # game-facing JSON-RPC API (port 4001, confirmed)
+        proxy_pass http://127.0.0.1:8111; # the runner's game API (deploy/docker-compose.yml API_PORT)
                                            # port 4000 is the admin UI - not proxied here
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;

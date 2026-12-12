@@ -7,9 +7,8 @@ game:
   code: Genecist
 
 backend:
-  # Runner uses host networking so it reaches the backend container via the host-mapped
-  # localhost port (127.0.0.1:4051 → backend container's port 80). Avoids Erlang/OTP's
-  # DNS resolver which doesn't reliably resolve Docker compose service names.
+  # The backend shares the runner's network namespace (deploy/docker-compose.yml) and listens
+  # here. 127.0.0.1, not a service name: runner_cli's Erlang resolver can't resolve those.
   url: "http://127.0.0.1:4051/api"
   # The runner calls the backend's `init` on every frontend init and replay and passes its
   # answer, {math_version}, to the frontend as `resp`. On BGaming's environments it's off by

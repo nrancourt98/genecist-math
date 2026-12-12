@@ -1,37 +1,51 @@
-# Self-hosted dev/staging deployment - gives a frontend developer a publicly-reachable
-# API to build against. NOT BGaming's submission pipeline (that's just `docker build` +
-# `docker image push` against project/backend's own Dockerfile directly - see that file's
-# header comment); this compose file is purely our own infrastructure, never seen by
-# BGaming. See deploy/README.md for the full explanation and setup steps, including which
-# parts of this file are unverified assumptions about runner_cli's behavior.
+# Genecist dev stack: BGaming's dev runner (runner_cli) and this game's backend, for the
+# frontend dev and testers. Our own infrastructure only; BGaming never sees it (their images
+# are built and pushed per publish/README.md).
 #
-# Run from the repo root:
+# Dockhand deploys it as a Git stack, compose path deploy/docker-compose.yml. To run it by hand,
+# from the repo root:
 #   docker compose -f deploy/docker-compose.yml up -d --build
+#
+# Same layout as the games built from bgaming-platform's template (its docs/demo-hosting.md):
+# - The runner publishes two ports, both on 127.0.0.1, so only the reverse proxy on the host
+#   (NPMplus) and SSH tunnels reach them. Docker's published ports bypass ufw, so binding
+#   anything to 0.0.0.0 here would make it public.
+# - The backend shares the runner's network namespace: the two talk over 127.0.0.1, with no
+#   DNS (runner_cli's Erlang resolver can't resolve compose service names) and no host
+#   networking (which would bind 4000-4002 on every interface of the server).
+# - pull_policy: build rebuilds the images on every `up`, so a Dockhand redeploy picks up new
+#   commits. Unchanged layers come from the build cache.
+# - No bind mounts: deploy/runner-config.yml is baked into the runner image, so this runs the
+#   same inside Dockhand's container.
+#
+# Ports: Genecist's slot in bgaming-platform/docs/demo-hosting.md (API 8111, admin 8112).
+# Override them with API_PORT / ADMIN_PORT stack variables.
+
+name: genecist-demo
 
 services:
-  backend:
-    build:
-      context: ..
-      dockerfile: project/backend/Dockerfile
-    environment:
-      ENABLE_GOD_MODE: "1"
-      # Runner uses host networking (see below), so its RNG service is reachable on the
-      # host at 127.0.0.1:4002. host.docker.internal resolves to the host gateway from
-      # inside a bridge-networked container.
-      RNG_URL: "http://host.docker.internal:4002/api"
-    extra_hosts:
-      - "host.docker.internal:host-gateway" # makes host.docker.internal resolve on Linux
-    ports:
-      - "127.0.0.1:4051:80" # localhost-only - runner reaches backend here, never public
-    restart: unless-stopped
-
   runner:
     build:
       context: ..
       dockerfile: deploy/runner.Dockerfile
-    network_mode: host # bypasses Docker DNS entirely - runner uses host network stack,
-                       # reaching backend at 127.0.0.1:4051 and binding 4000/4001/4002
-                       # directly on the host (nginx already proxies host:4001 to public)
+    pull_policy: build
+    ports:
+      # Game API (init/play/replay). The reverse proxy serves it as https://<domain>/api.
+      - "127.0.0.1:${API_PORT:-8111}:4001"
+      # Runner admin UI (sessions, god mode, freebets). Never public: reach it by SSH tunnel.
+      - "127.0.0.1:${ADMIN_PORT:-8112}:4000"
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ..
+      dockerfile: project/backend/Dockerfile
+    pull_policy: build
+    network_mode: service:runner
     depends_on:
-      - backend
+      - runner
+    environment:
+      BACKEND_PORT: "4051" # deploy/runner-config.yml's backend.url
+      ENABLE_GOD_MODE: "1" # dev only, as on BGaming's dev/stage: the presets need it
+      RNG_URL: "http://127.0.0.1:4002/api" # the runner's bundled RNG service
     restart: unless-stopped
