@@ -1,4 +1,5 @@
-// Ported verbatim from game_config.py:32-84 (GameConfig.paytable dict).
+// Started from game_config.py:32-84 (GameConfig.paytable dict); the 5- and 6-of-a-kind high-pay
+// values and W were lowered during the first RTP tuning (see docs/game-design-spec.md "Paytable").
 // See docs/game-design-spec.md "Paytable" and "Internal unit convention".
 //
 // Values below are decimal multiplier-of-bet, exactly as in the Python source. They are

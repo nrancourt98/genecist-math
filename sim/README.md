@@ -9,7 +9,7 @@ Offline math tools for Genecist. They import the engine directly (no HTTP) and u
 | `npm run certify` | Certification run: every bet mode under every RTP profile, resumable, writes a summary. See below. |
 | `npm run sim -- --mode bonus --n 5000000 --rtp 94` | Direct simulation of one mode (`--all` for every mode). Full report: RTP, hit rate, win distribution, feature rates. |
 | `npm run estimate-base -- --rtp 94` | Variance-reduced base/baseplus RTP (exact trigger probabilities x simulated session values). |
-| `npm run paired -- --sample rounds:super --rtp 94 --variants v.json` | Paired comparison of tuning variants (bag changes, 94% swap counts, boost chance). Measures *differences* precisely. |
+| `npm run paired -- --sample rounds:super --rtp 94 --variants v.json` | Paired comparison of tuning variants (wild-boost counts, 94% swap counts, bags, switch tables, boost chance; see the header of `paired.js`). Measures *differences* precisely. |
 
 All of them take `--workers N` (default: every logical core but one) and `--seed N`. A given seed
 reproduces the same numbers on any machine and worker count.

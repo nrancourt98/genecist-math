@@ -45,12 +45,9 @@ const SAFE_GOD_VALUE = 4000000000;
 
 // god_data.random raw values map to outcomes via deriveRng.js's
 // randInt(n) = floor((raw / 2^32) * n) - 0 always lands on index 0 of any n (forces a
-// "hit" on any chance check, bag[0], pool[0]...), 0xFFFFFFFF always lands on the last
-// index of any n (forces a bag's highest-weighted-position entry, e.g. the 50x wild
-// multiplier - the last 5 entries of WILD_MULTIPLIER_BAG). See deriveRng.js for the
-// exact formula these rely on.
+// "hit" on any chance check, bag[0], pool[0]...). See deriveRng.js for the exact formula
+// this relies on.
 const FORCE_FIRST = 0;
-const FORCE_LAST = 0xffffffff;
 
 // Inverts drawBoard's randInt(stripLen) to land on a specific strip start-row, using the
 // bucket's midpoint (not its edge) - landing exactly on an edge can round back down to
@@ -422,18 +419,18 @@ test("a wincap hit (forced via a hand-crafted mid-sequence round) clips the win,
     // round/game are opaque, client-supplied JSON per BGaming's stateless contract (see
     // docs/bgaming-compliance.md) - there is no integrity check, so a test is free to
     // resume from a hand-crafted mid-feature state instead of re-deriving it through many
-    // forced spins. This state represents: one spin left in an active switch sequence
-    // that has already accumulated all 9 eligible target symbols with wild=true - the
-    // exact runaway shape the reel-strip/drop-rate rebalancing (see docs/architecture.md's
-    // judgment-call log) was about taming, reconstructed deliberately here to prove the
-    // wincap safety net still catches it if it ever did happen.
+    // forced spins. This state represents: 9,500x already won, and one spin left in an
+    // active switch sequence that has accumulated all 9 eligible target symbols with
+    // wild=true. A single spin can't reach the cap on its own any more (a board of 30 wilds
+    // pays 35 lines x 20x = 700x, now that wilds carry no multiplier), so the round starts
+    // close to it and the wild flood pushes it over.
     const round = {
       version: 1,
       betMode: "bonus",
       betAmountCents: 100,
       phase: "freespins",
       basegameWinsCenti: 0,
-      freegameWinsCenti: 0,
+      freegameWinsCenti: 950000, // 9,500x
       cappedWin: false,
       switch: { spins: 1, symbols: ["L1", "L2", "L3", "L4", "L5", "H1", "H2", "H3", "H4"], wild: true },
       freeSpin: { mode: "R", fs: 5, totFs: 10, reelSet: "FR0" },
@@ -444,19 +441,14 @@ test("a wincap hit (forced via a hand-crafted mid-sequence round) clips the win,
     // FR0's committed strip data happens to have an "all switch-eligible-or-wild" 5-row
     // window starting at row 0 for reels 0-4 and row 3 for reel 5 (scanned directly - see
     // the conversation that built this test) - once switch-replacement converts every
-    // eligible cell to W, this maximizes simultaneous winning lines. FORCE_LAST on the
-    // (generous, overshooting) tail forces every wild-multiplier roll to the bag's
-    // highest-weighted-position entry (50x) for however many natural/replacement wild
-    // cells actually end up on the board - exact count doesn't matter, unused entries are
-    // simply never consumed.
+    // eligible cell to W, this maximizes simultaneous winning lines (the wild boost only
+    // turns more of those cells into W directly, so the window still qualifies).
     const stripLen = 1000;
     const boardDraws = [0, 0, 0, 0, 0, 3].map((row) => rawForStripRow(row, stripLen));
     const random = [
       ...boardDraws,
-      ...new Array(40).fill(FORCE_LAST), // wild-multiplier rolls, natural pass
       SAFE_GOD_VALUE, // drop-chance: miss (no second drop layered on top)
       SAFE_GOD_VALUE, SAFE_GOD_VALUE, SAFE_GOD_VALUE, SAFE_GOD_VALUE, SAFE_GOD_VALUE, SAFE_GOD_VALUE, // padding
-      ...new Array(40).fill(FORCE_LAST), // wild-multiplier rolls, post-replacement pass
     ];
 
     const result = await callPlay(baseUrl, {
@@ -473,7 +465,7 @@ test("a wincap hit (forced via a hand-crafted mid-sequence round) clips the win,
     assert.equal(wincap.amount, 1000000); // 10,000x in centi-multiplier units
     assert.equal(result.final, false, "step 1 must be awaiting confirm even on a wincap");
     assert.equal(result.round.awaiting_confirm, true);
-    assert.equal(result.finance[0].win_change, 1000000); // 10,000x * 100c bet, exact integer cents
+    assert.equal(result.finance[0].win_change, 50000); // clipped to the cap: 10,000x - 9,500x already won, at a 100c bet
     assert.equal(result.resp.events[result.resp.events.length - 1].type, "finalWin");
 
     // Step 2: confirm closes the round, no additional win.

@@ -78,8 +78,12 @@ const referenceSamplesByType = loadReferenceSamplesByType();
 // Python-derived data, not something we edit). This is an intentional, documented
 // divergence from the reference union, not field-name drift - excluded from the
 // "missing field" check below so the rest of that check stays meaningful.
+//
+// Likewise wild cells no longer carry "multiplier": wild multipliers were removed in 2026-12
+// (see docs/architecture.md's judgment-call log, "wild multipliers removed"). winInfo's
+// meta multiplier fields stay, always 1, because the frontend's event types expect them.
 const KNOWN_INTENTIONAL_OMISSIONS = {
-  reveal: ["board[][].scatter2"],
+  reveal: ["board[][].scatter2", "board[][].multiplier"],
 };
 
 function assertMatchesReference(type, actualEvent) {
@@ -98,14 +102,13 @@ function assertMatchesReference(type, actualEvent) {
 }
 
 // One representative board exercising every cell shape our engine can actually produce:
-// a plain symbol (no extra flags), a natural wild (wild+multiplier, from
-// assignWildMultipliers), a switch symbol (switch:true, from spinStep's forced
+// a plain symbol (no extra flags), a wild (wild:true, from markWilds), a switch symbol (switch:true, from spinStep's forced
 // placement), and a scatter (scatter:true, from drawBoard's buildCell). No "scatter2"
 // cell - see KNOWN_INTENTIONAL_OMISSIONS above for why the reveal check still passes
 // without one.
 const sampleBoard = [
   [{ name: "L3" }],
-  [{ name: "W", wild: true, multiplier: 5 }],
+  [{ name: "W", wild: true }],
   [{ name: "SW", switch: true }],
   [{ name: "S", scatter: true }],
 ];
@@ -119,17 +122,17 @@ test("winInfo event (including nested wins[].meta) matches the real reference sc
     {
       symbol: "H1",
       kind: 4,
-      win: 250,
+      win: 125,
       positions: [
         { reel: 0, row: 0 },
         { reel: 1, row: 0 },
         { reel: 2, row: 0 },
         { reel: 3, row: 0 },
       ],
-      meta: { lineIndex: 3, multiplier: 2, winWithoutMult: 125, globalMult: 1, lineMultiplier: 2 },
+      meta: { lineIndex: 3, multiplier: 1, winWithoutMult: 125, globalMult: 1, lineMultiplier: 1 },
     },
   ];
-  assertMatchesReference("winInfo", events.winInfoEvent(250, wins));
+  assertMatchesReference("winInfo", events.winInfoEvent(125, wins));
 });
 
 test("setWin event matches the real reference schema", () => {

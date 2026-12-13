@@ -12,7 +12,7 @@
 // Win tiers follow the frontend (slot-config.ts): Big >= 20x, Mega >= 35x, Super >= 50x of
 // the bet, judged on the round's total win. Ranges below stay clear of the edges.
 
-const { PAYLINES, pick, pickReels, lineOf, scattersOn, rich, merge, steer, wildsAre } = require("./search");
+const { PAYLINES, rand, pick, pickReels, lineOf, scattersOn, rich, merge, steer, dropRules } = require("./search");
 
 const CAP = 1000000; // 10,000x in centi
 const SMALL = 2000; // below Big Win
@@ -62,16 +62,35 @@ function goal(test, { force, tries = 20000, also = FS_PLAIN.accept, after = FS_P
   };
 }
 
-// Strong boards for chasing the max win: a wild in every free-spin reel window, all x50.
-const HUGE = steer(() => rich(["W"], 1), [wildsAre(50)]);
+// Max win. Wilds carry no multiplier, so a spin pays at most ~700x (H5s and wilds on all 35
+// lines) and 10,000x takes a long Switch Spins flood: a drop forced on every spin, each awarding
+// the most spins and new symbols, until all 9 symbols switch to H5 and the round runs into the cap.
+const FLOOD = steer(null, (ctx) => dropRules(ctx.state, { spins: "max", symbols: "max" }));
+const flood = (accept = () => true) => ({ accept, score: (i) => i.total, force: FLOOD, pool: 5, tries: 200 });
 const winsBig = (i) => i.wincap;
 
 const retriggerForce = steer(() => scattersOn(pickReels(3)));
 const isRetrigger = (i) => i.retrigger && !i.upgrade && !i.wincap && !i.switchDrop;
 
-// Forces a switch symbol to drop on a free spin (first draw of size n: 1 in 23 regular, 1 in 14 Super).
-const DROP_N = { R: 23, S: 14 };
-const forceDrop = (ctx) => steer(null, [{ n: DROP_N[ctx.fsMode], i: 0 }])(ctx);
+// Forces a switch symbol to drop on this spin (at the drop chance for the round's mode).
+const forceDrop = steer(null, (ctx) => dropRules(ctx.state));
+
+// Max win landing exactly on the last free spin, in Super Free Spins: they keep switching their
+// chosen symbols after a sequence ends, so once all 9 are chosen every spin is an H5 flood
+// (~650x). The plan starts the flood at a random free spin and keeps the round under the cap
+// until the last one; buildRound retries until the cap lands on it.
+function maxWinOnLastSpin() {
+  let startAt = 1;
+  const noCap = (i) => FS_PLAIN.accept(i);
+  return (ctx) => {
+    if (ctx.phase === "freespins" && !ctx.met((i) => i.phase === "freespins")) startAt = 2 + rand(5);
+    if (ctx.isLastFs) return { accept: winsBig, tries: 300 };
+    if (ctx.fsDone >= startAt && ctx.state.switch.symbols.length < 9) {
+      return { accept: (i) => noCap(i) && i.switchDrop, force: steer(null, (c) => dropRules(c.state, { symbols: "max" })), tries: 50, fallback: { accept: noCap } };
+    }
+    return { accept: (i) => noCap(i) && !i.switchDrop, tries: 300 };
+  };
+}
 
 // Free-spin plan for something that can only happen during a switch sequence (`test`):
 // start a sequence if none is running, then look for it.
@@ -117,13 +136,13 @@ function mainGame(section, mode, { full }) {
 
   add("Max Win (in Free Spins)", {
     first: trigger(3),
-    fs: { accept: (i) => !i.upgrade, score: (i) => i.total, force: HUGE, pool: 20 },
+    fs: flood((i) => !i.upgrade),
     final: (s) => s.wincap && s.modes.join() === "R",
     mark: (i) => i.wincap,
   });
   add("Max Win (in Super Free Spins)", {
     first: trigger(4),
-    fs: { accept: () => true, score: (i) => i.total, force: HUGE, pool: 20 },
+    fs: flood(),
     final: (s) => s.wincap && s.modes.join() === "S",
     mark: (i) => i.wincap,
   });
@@ -133,7 +152,7 @@ function mainGame(section, mode, { full }) {
       fs: (ctx) =>
         ctx.fsMode === "R"
           ? { accept: (i) => i.upgrade && !i.wincap, force: steer(() => scattersOn(pickReels(4))), tries: 5000 }
-          : { accept: () => true, score: (i) => i.total, force: HUGE, pool: 20 },
+          : flood(),
       final: (s) => s.wincap && s.modes.join() === "R,S",
       mark: (i) => i.wincap || i.upgrade,
     });
@@ -353,21 +372,23 @@ function freeSpins(section, mode, { full }) {
     });
   }
 
-  add("Max Win on the last free spin", {
-    fs: (ctx) => (ctx.isLastFs ? { accept: winsBig, force: HUGE, tries: 5000 } : FS_STEADY),
+  add("Max Win on the last free spin (Super Free Spins)", {
+    first: trigger(4),
+    fs: maxWinOnLastSpin(),
     final: (s) => s.met((i) => i.wincap && i.isLastFs),
     mark: MAXWIN,
+    attempts: 400,
   });
   add("Max Win before the last free spin", {
-    fs: (ctx) => (ctx.fsDone === 2 ? { accept: winsBig, force: HUGE, tries: 5000 } : FS_STEADY),
+    fs: (ctx) => (ctx.fsDone >= 2 ? flood((i) => !i.upgrade) : FS_STEADY),
     final: (s) => s.met((i) => i.wincap && !i.isLastFs),
     mark: MAXWIN,
   });
   if (full) {
     add("Max Win during Switch Spins", {
       fs: (ctx) => {
-        if (ctx.switchSpins > 0) return { accept: winsBig, force: HUGE, tries: 5000 };
-        return { accept: (i) => FS_PLAIN.accept(i) && i.switchDrop, force: steer(null, [{ n: 23, i: 0 }]), tries: 200, fallback: FS_STEADY };
+        if (ctx.switchSpins > 0) return flood((i) => !i.upgrade);
+        return { accept: (i) => FS_PLAIN.accept(i) && i.switchDrop, force: forceDrop, tries: 200, fallback: FS_STEADY };
       },
       final: (s) => s.met((i) => i.wincap && i.switchSpinsBefore > 0),
       mark: MAXWIN,
@@ -418,7 +439,7 @@ function specificCases(section) {
 
   const both = (i) => i.retrigger && i.switchDrop;
   add("Retrigger and Switch Spins on the same free spin", {
-    fs: goal(both, { force: steer(() => scattersOn(pickReels(3)), [{ n: 23, i: 0 }]), also: (i) => !i.upgrade && !i.wincap }),
+    fs: goal(both, { force: steer(() => scattersOn(pickReels(3)), (ctx) => dropRules(ctx.state)), also: (i) => !i.upgrade && !i.wincap }),
     final: (s) => s.met(both),
     mark: both,
   });
@@ -428,7 +449,7 @@ function specificCases(section) {
       if (ctx.switchSpins > 0) {
         return { accept: (i) => i.upgrade && !i.wincap, force: steer(() => scattersOn(pickReels(4))), tries: 5000, fallback: FS_PLAIN };
       }
-      return { accept: (i) => FS_PLAIN.accept(i) && i.switchDrop, force: steer(null, [{ n: 23, i: 0 }]), tries: 200, fallback: FS_PLAIN };
+      return { accept: (i) => FS_PLAIN.accept(i) && i.switchDrop, force: forceDrop, tries: 200, fallback: FS_PLAIN };
     },
     final: (s) => s.met((i) => i.upgrade && i.switchSpinsBefore > 0),
     mark: (i) => i.upgrade,
@@ -451,7 +472,7 @@ function catalog() {
 
 // What BGaming's list asks for that Genecist doesn't have, for the report.
 const NOT_APPLICABLE = [
-  ["Main Game - Max Win without a feature", "The main game alone can't reach 10,000x (main-game wilds have no multiplier), so the Max Win cheats reach it in Free Spins started by a normal spin."],
+  ["Main Game - Max Win without a feature", "The main game alone can't reach 10,000x, so the Max Win cheats reach it in Free Spins started by a normal spin."],
   ["Main Game - other line directions", "Lines pay left to right only."],
   ["Cascades, ways", "Genecist is a 35-line game without cascades."],
   ["Trigger + Max Win", "A trigger spin can't reach 10,000x, and in free spins Max Win ends the round before a retrigger is checked."],

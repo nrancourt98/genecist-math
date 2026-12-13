@@ -9,7 +9,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { createLocalPrng } = require("../rng/localPrng");
 const { convertOne } = require("./convertReels");
-const { BR0_WEIGHTS, FR0_WEIGHTS, FR1_WEIGHTS, FR0_BUY_WEIGHTS, FR1_BUY_WEIGHTS, DERIVED_REELS } = require("./reelWeights");
+const { BR0_WEIGHTS, FR0_WEIGHTS, FR1_WEIGHTS, FR0_BUY_WEIGHTS, FR1_BUY_WEIGHTS, WILD_BOOST, DERIVED_REELS } = require("./reelWeights");
 
 const REELS_DIR = path.join(__dirname, "reels");
 const NUM_REELS = 6;
@@ -140,24 +140,38 @@ function deriveStrip(rows, { seed, map, count, maxRun = Infinity }) {
   return out;
 }
 
-function generateAndConvert(name, weights, rng) {
+// Each strip gets its own independent RNG seed, so FR0/FR1 are stable regardless of how many
+// RNG calls BR0 cluster generation consumes (which varies with cluster decisions), and the
+// buy strips can be regenerated independently.
+const STRIP_SEEDS = { BR0: 20260619, FR0: 20261001, FR1: 20261002, FR0_BUY: 20261003, FR1_BUY: 20261004 };
+const STRIP_WEIGHTS = { BR0: BR0_WEIGHTS, FR0: FR0_WEIGHTS, FR1: FR1_WEIGHTS, FR0_BUY: FR0_BUY_WEIGHTS, FR1_BUY: FR1_BUY_WEIGHTS };
+
+/**
+ * Builds a generated (non-derived) strip from a weight table with its own seed, then applies
+ * its wild boost (reelWeights.js WILD_BOOST) - what `npm run gen-reels` writes, and what
+ * sim/paired.js uses to try alternatives.
+ * @param {string} name - a key of STRIP_SEEDS
+ * @param {object|object[]} [weights] - defaults to the strip's table in reelWeights.js
+ * @param {number} [wildCount] - defaults to the strip's WILD_BOOST count
+ * @returns {string[][]}
+ */
+function buildStrip(name, weights = STRIP_WEIGHTS[name], wildCount = WILD_BOOST[name]?.count ?? 0) {
+  if (!(name in STRIP_SEEDS)) throw new Error(`Not a generated strip: ${name}`);
+  const rng = createLocalPrng(STRIP_SEEDS[name]);
   const isCluster = Array.isArray(weights) && weights[0]?.clusterProbability !== undefined;
   const rows = isCluster ? generateClusteredStrip(weights, rng) : generateStrip(weights, rng);
-  writeStripCsv(name, rows);
-  convertOne(name);
-  return rows;
+  if (wildCount === 0) return rows;
+  if (!WILD_BOOST[name]) throw new Error(`${name} has no wild boost`);
+  return deriveStrip(rows, { ...WILD_BOOST[name], count: wildCount });
 }
 
 if (require.main === module) {
-  // Each strip gets its own independent RNG so FR0/FR1 are stable regardless of how
-  // many RNG calls BR0 cluster generation consumes (which varies with cluster decisions).
   const strips = {};
-  strips.BR0 = generateAndConvert("BR0", BR0_WEIGHTS, createLocalPrng(20260619));
-  strips.FR0 = generateAndConvert("FR0", FR0_WEIGHTS, createLocalPrng(20261001));
-  strips.FR1 = generateAndConvert("FR1", FR1_WEIGHTS, createLocalPrng(20261002));
-  // FR0_BUY/FR1_BUY use dedicated seeds so buy strips can be regenerated independently.
-  strips.FR0_BUY = generateAndConvert("FR0_BUY", FR0_BUY_WEIGHTS, createLocalPrng(20261003));
-  strips.FR1_BUY = generateAndConvert("FR1_BUY", FR1_BUY_WEIGHTS, createLocalPrng(20261004));
+  for (const name of Object.keys(STRIP_SEEDS)) {
+    strips[name] = buildStrip(name);
+    writeStripCsv(name, strips[name]);
+    convertOne(name);
+  }
 
   // 94% profile strips, derived from the 96% strips above.
   for (const [name, spec] of Object.entries(DERIVED_REELS)) {
@@ -166,4 +180,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { generateStrip, generateClusteredStrip, generateAndConvert, deriveStrip };
+module.exports = { STRIP_SEEDS, generateStrip, generateClusteredStrip, buildStrip, deriveStrip };

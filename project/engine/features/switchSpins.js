@@ -138,9 +138,8 @@ function resolveSwitchAward(switchState, gameMode, rng, isBuy = false, betMode =
  * itself never gets replaced" case automatically (the award that populates symbols[]
  * hasn't been resolved yet at the point replacement runs for that spin).
  *
- * Newly-created W cells deliberately do NOT get a multiplier assigned here - call
- * assignWildMultipliers again after this, so it picks up both natural and switch-created
- * wilds in one pass (see docs/architecture.md "Per-spin orchestration order").
+ * Newly-created W cells don't get their wild flag here - spinStep calls markWilds again
+ * after this (see docs/architecture.md "Per-spin orchestration order").
  *
  * @param {{name: string}[][]} board
  * @param {{spins: number, symbols: string[], wild: boolean|null}} switchState

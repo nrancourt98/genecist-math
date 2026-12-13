@@ -44,5 +44,5 @@ Result: H5 six of a kind on line 1 (20x), 20.7x in total, at both 96% and 94%.
 
 - **Only grids that exist on the strips.** Each reel shows 5 consecutive cells of its strip, so you can choose what each reel shows, but not place symbols freely.
 - **The two RTPs use slightly different strips.** 53 of the 6,000 cells differ between the 96% and 94% main-game strips. Use the strip for the RTP you're testing.
-- **Main game only.** Free spins, Switch Spins and wild multipliers use more draws in an order that depends on the board. Use the presets for those.
+- **Main game only.** Free spins and Switch Spins use more draws in an order that depends on the board. Use the presets for those.
 - **3 or more scatters start free spins.** The free spins then reuse `4294967295` for every draw, so every free spin shows the same board. That works, but for real free-spin tests use the presets.

@@ -9,15 +9,14 @@
 // Candidates come from a seeded PRNG, but a scenario can steer some draws:
 // - stops: the first 6 draws of every step are the reel stops (drawBoard runs first in
 //   every phase), so a scenario can pick stops whose 5-row window shows given symbols.
-// - byN: force the next draw(s) of a given size n, e.g. n = 305 is a free-spin wild's
-//   multiplier, n = 4000 the base game's "extra switch spins" check.
+// - byN: force the next draw(s) of a given size n, e.g. n = 4000 is the base game's "extra
+//   switch spins" check. switchDraws() gives the sizes of the switch draws for a given state.
 // Any values are valid god data, so steering only changes what we find, not what's allowed.
 
 const engine = require("../../project/engine");
 const { getReel } = require("../../project/engine/config/reels");
 const { getRtpProfile, profileReelName } = require("../../project/engine/config/rtpProfiles");
 const { PAYLINES } = require("../../project/engine/config/paylines");
-const { WILD_MULTIPLIER_BAG } = require("../../project/engine/wins/wildMultiplier");
 
 const PROFILES = ["96", "94"]; // index 0 drives the search; every candidate must also work on the rest
 const TWO_32 = 0x100000000;
@@ -174,7 +173,6 @@ function stepInfo(before, res) {
     // The frontend slows a reel down once 2 scatters have landed on the reels before it.
     anticipation: revealScatters(reveal.board.slice(0, REELS - 1)) >= 2,
     wildCount: wildCells.length,
-    maxWildMult: wildCells.reduce((m, c) => Math.max(m, c.multiplier || 1), 1),
     switchDrop: Boolean(sw),
     switchWild: sw ? sw.info.wild : null,
     switchTotal: swSpins ? swSpins.spins : null,
@@ -197,12 +195,6 @@ function stepInfo(before, res) {
       wins.some((w) => w.symbol === symbol && w.kind === kind && w.positions.every((p) => board[p.reel][p.row].name === symbol)),
     // A paying line of another symbol that a wild helps complete.
     wildHelps: () => wins.some((w) => w.symbol !== "W" && lineWilds(w).length > 0),
-    // A paying line with exactly one wild, of multiplier m.
-    singleWild: (m) => wins.some((w) => {
-      const ws = lineWilds(w);
-      return ws.length === 1 && ws[0].multiplier === m && w.meta.lineMultiplier === m;
-    }),
-    multiWildLine: () => wins.some((w) => lineWilds(w).filter((c) => c.multiplier > 1).length >= 2),
   };
 }
 
@@ -303,9 +295,11 @@ function rich(symbols, min, reels = [0, 1, 2, 3, 4, 5]) {
 }
 
 // A force function for a step spec: per try, builds constraints and picks a stop per reel.
-// Returns null (skip this try) if some reel has no stop that fits.
+// Returns null (skip this try) if some reel has no stop that fits. byN is a list of rules, or
+// a function of ctx returning one.
 function steer(buildConstraints, byN) {
   return (ctx) => {
+    const rules = typeof byN === "function" ? byN(ctx) : byN;
     let stops;
     if (buildConstraints) {
       const per = buildConstraints(ctx);
@@ -318,13 +312,42 @@ function steer(buildConstraints, byN) {
         stops.push(pick(ok));
       }
     }
-    return { stops, byN };
+    return { stops, byN: rules };
   };
 }
 
-const WILD_MULT_N = WILD_MULTIPLIER_BAG.length;
-// Force every wild drawn this step to multiplier m.
-const wildsAre = (m) => ({ n: WILD_MULT_N, i: WILD_MULTIPLIER_BAG.indexOf(m), times: 60 });
+// Sizes of the switch draws the step about to run from `state` makes, in order: the drop
+// check (dropN; index 0 = a drop), then if it drops, its reel and row, the spins award (spinsN,
+// ascending, so the last index is the most spins) and the number of new symbols (countN,
+// likewise). Both profiles share these tables (the 94% profile only overrides the
+// feature_spins bag, same size), so forcing by size works the same on both.
+function switchDraws(state) {
+  const tables = getRtpProfile(PROFILES[0]).switchTables;
+  const mode = state.phase === "freespins" ? state.freeSpin.mode : "base";
+  const isBuy = state.betMode === "bonus" || state.betMode === "super";
+  const initial = (isBuy ? tables.INITIAL_DROP_CHANCE_ONE_IN_BUY : tables.INITIAL_DROP_CHANCE_ONE_IN)[mode];
+  // The step first spends one switch spin, then checks for a drop: a running sequence uses the
+  // (much rarer) restack chance only if a spin is still left after that.
+  const dropN = state.switch.spins >= 2 ? tables.RESTACK_DROP_CHANCE_ONE_IN[mode] : initial;
+  const bag =
+    mode === "S" ? (isBuy ? tables.SPINS_AWARD_BAG_S_BUY : tables.SPINS_AWARD_BAG_S) :
+    mode === "R" ? (isBuy ? tables.SPINS_AWARD_BAG_R_BUY : tables.SPINS_AWARD_BAG_R) :
+    state.betMode === "feature_spins" ? tables.SPINS_AWARD_BAG_FEATURE_SPINS : tables.SPINS_AWARD_BAG_BASE_AND_R;
+  return { dropN, spinsN: bag.length, countN: tables.SYMBOL_COUNT_BAG.length };
+}
+
+/**
+ * byN rules forcing a switch drop this step. spins / symbols: "max", "min", or null (left to
+ * chance) for the award's spins and new-symbol count.
+ */
+function dropRules(state, { spins = null, symbols = null } = {}) {
+  const d = switchDraws(state);
+  const at = (how, n) => (how === "max" ? n - 1 : 0);
+  const rules = [{ n: d.dropN, i: 0 }];
+  if (spins) rules.push({ n: d.spinsN, i: at(spins, d.spinsN) });
+  if (symbols) rules.push({ n: d.countN, i: at(symbols, d.countN) });
+  return rules;
+}
 
 // ---------------------------------------------------------------------------------------
 // Building a round
@@ -425,7 +448,8 @@ module.exports = {
   scattersOn,
   rich,
   steer,
-  wildsAre,
+  switchDraws,
+  dropRules,
   buildRound,
   summarize,
 };

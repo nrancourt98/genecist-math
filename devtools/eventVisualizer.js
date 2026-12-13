@@ -28,7 +28,6 @@ function colorize(text, code) {
 }
 
 function cellLabel(cell) {
-  if (cell.name === "W" && cell.multiplier > 1) return `W${cell.multiplier}x`;
   return cell.name;
 }
 
@@ -37,7 +36,7 @@ function isWinningPosition(positions, reel, row) {
 }
 
 /**
- * @param {{name: string, multiplier?: number}[][]} board - board[reel][row]
+ * @param {{name: string}[][]} board - board[reel][row]
  * @param {{reel: number, row: number}[]} winningPositions - cells to mark, from
  *   winInfo.wins[].positions across every win this step
  * @returns {string}

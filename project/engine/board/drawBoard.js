@@ -4,7 +4,7 @@
 
 const { SCATTER } = require("../config/symbols");
 
-// Wild gets its wild+multiplier flags from assignWildMultipliers (engine/wins/wildMultiplier.js)
+// Wild gets its wild flag from markWilds (engine/wins/winEntries.js)
 // and SW only ever appears via an explicit forced placement (never drawn from a reel
 // strip), so this is the only place a natural scatter cell needs tagging to match the
 // real event schema. The "scatter" flag name is directly confirmed (not just inferred) by

@@ -14,7 +14,7 @@ const { createStatsCollector } = require('./statsCollector');
 const { BET_MODE_COST_MULTIPLIER, RTP_PROFILES } = require('../project/engine');
 const { REELS } = require('../project/engine/config/reels');
 const { DERIVED_REELS } = require('../project/engine/data/reelWeights');
-const { deriveStrip } = require('../project/engine/data/generateReels');
+const { buildStrip, deriveStrip } = require("../project/engine/data/generateReels");
 const { bagFromCounts } = require('../project/engine/config/switchTables');
 
 function runRounds({ betMode, rtpProfile, n, seed }) {
@@ -62,25 +62,38 @@ function playSample(sampleKind, rng, rtpProfile) {
 const variantCache = new Map();
 
 /**
- * A variant overrides the profile's derived strips ({ BR0_94: 53 } = that swap count), switch-table
- * bags (arrays, or {value: count} objects) and/or baseplus boost chance ({ hits, outOf }).
+ * A variant can override:
+ * - wilds: { FR1_BUY: 300 } - a free-spin strip's wild-boost count (reelWeights.js WILD_BOOST)
+ * - weights: { FR0: {H5: 4, ...} } - regenerate a generated strip from these weights, with its own
+ *   seed. This reshuffles the whole strip; prefer `wilds`, `derived` and table changes for tuning.
+ * - derived: { BR0_94: 53 } - a 94% strip's swap count. A derived strip whose source was rebuilt
+ *   is re-derived from the new source (at this count, or its current one).
+ * - bags: switch-table bags (arrays, or {value: count} objects)
+ * - tables: any other switch-table entry, e.g. { INITIAL_DROP_CHANCE_ONE_IN_BUY: { base: 31, R: 6, S: 9 } }
+ * - boost: the baseplus boost chance ({ hits, outOf })
  */
 function prepareVariant(variant) {
   const key = JSON.stringify(variant);
   if (!variantCache.has(key)) {
-    const strips = Object.fromEntries(Object.entries(variant.derived || {}).map(([name, count]) => {
-      const spec = DERIVED_REELS[name];
-      if (!spec) throw new Error(`unknown derived strip: ${name}`);
-      return [name, deriveStrip(REELS[spec.source], { ...spec, count })];
-    }));
+    const rebuilt = new Set([...Object.keys(variant.weights || {}), ...Object.keys(variant.wilds || {})]);
+    const strips = Object.fromEntries([...rebuilt].map((name) =>
+      [name, buildStrip(name, variant.weights?.[name], variant.wilds?.[name])]));
+    for (const [name, spec] of Object.entries(DERIVED_REELS)) {
+      const count = variant.derived?.[name];
+      if (count === undefined && !strips[spec.source]) continue;
+      strips[name] = deriveStrip(strips[spec.source] || REELS[spec.source], { ...spec, count: count ?? spec.count });
+    }
+    for (const name of Object.keys(variant.derived || {})) {
+      if (!DERIVED_REELS[name]) throw new Error(`unknown derived strip: ${name}`);
+    }
     const bags = Object.fromEntries(Object.entries(variant.bags || {}).map(([name, bag]) =>
       [name, Array.isArray(bag) ? bag : bagFromCounts(bag)]));
-    variantCache.set(key, { strips, bags, boost: variant.boost });
+    variantCache.set(key, { strips, tables: { ...bags, ...variant.tables }, boost: variant.boost });
   }
   return variantCache.get(key);
 }
 
-const originalStrips = Object.fromEntries(Object.keys(DERIVED_REELS).map((name) => [name, REELS[name]]));
+const originalStrips = { ...REELS };
 const originalProfiles = Object.fromEntries(Object.entries(RTP_PROFILES).map(([name, p]) =>
   [name, { switchTables: p.switchTables, basePlusBoostChance: p.basePlusBoostChance }]));
 
@@ -88,7 +101,7 @@ function applyVariant(rtpProfile, prepared) {
   for (const name of Object.keys(originalStrips)) REELS[name] = prepared.strips[name] || originalStrips[name];
   const profile = RTP_PROFILES[rtpProfile];
   const original = originalProfiles[rtpProfile];
-  profile.switchTables = { ...original.switchTables, ...prepared.bags };
+  profile.switchTables = { ...original.switchTables, ...prepared.tables };
   profile.basePlusBoostChance = prepared.boost || original.basePlusBoostChance;
 }
 
@@ -110,7 +123,7 @@ function runPaired({ sampleKind, rtpProfile, variants, from, to, seed }) {
       }
     }
   } finally {
-    applyVariant(rtpProfile, { strips: {}, bags: {} });
+    applyVariant(rtpProfile, { strips: {}, tables: {} });
   }
   return t;
 }
