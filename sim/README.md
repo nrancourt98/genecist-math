@@ -68,6 +68,10 @@ Notes:
   `--fresh` to discard and restart, or `--out <dir>` for a separate run.
 - `--profiles 94` runs one profile only. `--scale 0.5` halves every job (and widens the CIs by
   about 1.4x).
+- `--jobs bonus,super` runs only those plan jobs (ids: `sessions-R`, `sessions-S`, `phase-base`,
+  `phase-baseplus`, `super`, `bonus`, `feature_spins`, `base`, `baseplus`). Each job keeps the
+  block seeds it has in a full run, so its numbers are exactly the ones a full run would give.
+  The summary marks the run as partial.
 - `sim/results/` is git-ignored. To share a finished run, copy `summary.md` somewhere tracked
   (for example `docs/certification/`).
 
@@ -82,8 +86,10 @@ Notes:
 
 A mode that comes back outside can be re-centred cheaply. `npm run paired` measures the effect of
 a candidate change (each tuned bag/swap count has a known slope; see the judgment-call log in
-`docs/architecture.md`), then only that profile/mode needs re-certifying (`--profiles`, plus a
-fresh `--out`).
+`docs/architecture.md`), then only that profile/mode needs re-certifying (`--profiles` and/or
+`--jobs`, plus a fresh `--out`). Before reusing the other jobs' results from the earlier run, show
+they can't have moved: run both commits at a small `--scale` and check that those jobs' totals in
+`state.json` are identical.
 
 ## Why a separate PRNG
 
