@@ -147,16 +147,18 @@ const FR1_BUY_WEIGHTS = {
 // config/switchTables.js: FR0 and FR1 bring the natural R and S session values back to the
 // certified 80.6x and 377.5x (so base, baseplus and feature_spins land where they were), FR0_BUY
 // and FR1_BUY put bonus and super at 96.1% (FR0_BUY and FR1_BUY re-centred on 2026-12-12 against
-// a scaled certification precheck, sim/certify.js --scale 0.05). Per extra wild, roughly: FR0 +0.026x per R session
+// a scaled certification precheck, sim/certify.js --scale 0.05, then again on 2026-12-15 against
+// the full certification run of 015903b: FR0_BUY 319 -> 320, FR1_BUY 404 -> 406). Per extra wild, roughly: FR0 +0.026x per R session
 // (~0.011pp of base), FR1 +0.28x per S session (~0.011pp of base), FR0_BUY +0.07pp of bonus,
-// FR1_BUY +0.07pp of super (+0.03pp of bonus through R->S upgrades).
+// FR1_BUY +0.07pp of super (+0.03pp of bonus through R->S upgrades). Single wilds are lumpy
+// (FR1_BUY 404 -> 405 moved super 0.004pp, 405 -> 406 0.08pp): measure, don't interpolate.
 const LOW_TO_WILD = { L1: "W", L2: "W", L3: "W", L4: "W", L5: "W" };
 
 const WILD_BOOST = {
   FR0:     { seed: 20261201, map: LOW_TO_WILD, count: 263 },
   FR1:     { seed: 20261202, map: LOW_TO_WILD, count: 445 },
-  FR0_BUY: { seed: 20261203, map: LOW_TO_WILD, count: 319 },
-  FR1_BUY: { seed: 20261204, map: LOW_TO_WILD, count: 404 },
+  FR0_BUY: { seed: 20261203, map: LOW_TO_WILD, count: 320 },
+  FR1_BUY: { seed: 20261204, map: LOW_TO_WILD, count: 406 },
 };
 
 // --- 94% RTP PROFILE STRIPS ---
@@ -173,12 +175,13 @@ const WILD_BOOST = {
 // dates from 2026-10; the free-spin counts were re-set in 2026-12, after the wild multipliers were
 // removed (the free-spin sources now carry their wild boost, which the swaps leave alone), and
 // re-centred on 2026-12-12 against a scaled certification precheck (both profiles' levels from that
-// run, plus paired differences for each count change):
+// run, plus paired differences for each count change). The two buy counts were re-centred again on
+// 2026-12-15 against the full certification run of 015903b (FR0_BUY_94 72 -> 70, FR1_BUY_94 60 -> 67):
 //   BR0_94      53 swaps  base-game wins -1.03pp of base (also feature_spins -2.6pp, offset by its 94% bag)
 //   FR1_94      54 swaps  natural Super FS session value -2.5%, R sessions -2.1% via upgrades; with
 //                         BR0_94 this one count puts both base and baseplus at 94.00%
-//   FR0_BUY_94  72 swaps  bonus ~-1.2pp (plus ~-0.9pp from FR1_BUY_94 through R->S upgrades)
-//   FR1_BUY_94  60 swaps  super -2.10pp (~0.033pp per swap)
+//   FR0_BUY_94  70 swaps  bonus ~-1.2pp (plus ~-0.9pp from FR1_BUY_94 through R->S upgrades)
+//   FR1_BUY_94  67 swaps  super -2.10pp (~0.03pp per swap, lumpy: 66 -> 67 moved it 0.006pp)
 // There is no FR0_94: R sessions lose their share through their R->S upgrades onto FR1_94, and
 // FR1_94's count alone lands base and baseplus together.
 const HIGH_TO_LOW = { H1: "L1", H2: "L2", H3: "L3", H4: "L4", H5: "L5" };
@@ -186,8 +189,8 @@ const HIGH_TO_LOW = { H1: "L1", H2: "L2", H3: "L3", H4: "L4", H5: "L5" };
 const DERIVED_REELS = {
   BR0_94:     { source: "BR0",     seed: 20261101, map: HIGH_TO_LOW, count: 53, maxRun: 2 },
   FR1_94:     { source: "FR1",     seed: 20261103, map: HIGH_TO_LOW, count: 54 },
-  FR0_BUY_94: { source: "FR0_BUY", seed: 20261104, map: HIGH_TO_LOW, count: 72 },
-  FR1_BUY_94: { source: "FR1_BUY", seed: 20261105, map: HIGH_TO_LOW, count: 60 },
+  FR0_BUY_94: { source: "FR0_BUY", seed: 20261104, map: HIGH_TO_LOW, count: 70 },
+  FR1_BUY_94: { source: "FR1_BUY", seed: 20261105, map: HIGH_TO_LOW, count: 67 },
 };
 
 module.exports = { BR0_WEIGHTS, FR0_WEIGHTS, FR1_WEIGHTS, FR0_BUY_WEIGHTS, FR1_BUY_WEIGHTS, WILD_BOOST, DERIVED_REELS };
