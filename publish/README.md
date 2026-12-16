@@ -82,9 +82,13 @@ type:
 
 | Branch | `req` | Sent for |
 |---|---|---|
-| `Spin` | `bet`, `bet_type` | a regular spin, a free bet spin, and the call that settles a round with free spins |
-| `BonusBuy` | `bet`, `bet_type`, `purchased_feature`: `bonus_buy` / `high_freespin_buy` | the first call of a bought bonus |
-| `ChanceSpin` | `bet`, `bet_type`, `purchased_feature`: `freespin_chance` / `bonus_chance` | every spin while Mutation Spins or the Ante Bet is on |
+| `Spin` | `bet`, `bet_type`: `bet` / `freebet` | a regular spin, a free bet spin, and the call that settles a round with free spins |
+| `BonusBuy` | `bet`, `bet_type`: `bet` only, `purchased_feature`: `bonus_buy` / `high_freespin_buy` | the first call of a bought bonus |
+| `ChanceSpin` | `bet`, `bet_type`: `bet` only, `purchased_feature`: `freespin_chance` / `bonus_chance` | every spin while Mutation Spins or the Ante Bet is on |
+
+A paid feature can't be combined with a casino free bet, so only `Spin` accepts `freebet` (BGaming's
+review, 2026-12-16: their engine rejects the combination). The frontend never sends it: starting
+free bets switches a chance mode off and hides the buy and ante controls.
 
 Every object is closed (`additionalProperties: false`), every field is described, strings have
 `maxLength`, and `bet` is an integer from 1 to 2^53-1 (the runner checks the actual bet limits).

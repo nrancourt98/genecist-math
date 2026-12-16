@@ -37,10 +37,10 @@
           "maximum": 9007199254740991
         },
         "bet_type": {
-          "description": "\"freebet\" while the player has free bets available, \"bet\" otherwise.",
+          "description": "Always \"bet\": a bonus can't be bought with a casino free bet. Free bets are played as regular spins only.",
           "type": "string",
-          "enum": ["bet", "freebet"],
-          "maxLength": 7
+          "enum": ["bet"],
+          "maxLength": 3
         },
         "purchased_feature": {
           "description": "The bonus being bought. Must also be listed in the session's config.purchased_features.",
@@ -64,10 +64,10 @@
           "maximum": 9007199254740991
         },
         "bet_type": {
-          "description": "\"freebet\" while the player has free bets available, \"bet\" otherwise.",
+          "description": "Always \"bet\": a chance mode can't be played with a casino free bet. Free bets are played as regular spins only, and the game switches a chance mode off when free bets start.",
           "type": "string",
-          "enum": ["bet", "freebet"],
-          "maxLength": 7
+          "enum": ["bet"],
+          "maxLength": 3
         },
         "purchased_feature": {
           "description": "The chance mode in use. Must also be listed in the session's config.purchased_features.",

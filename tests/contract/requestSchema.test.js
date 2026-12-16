@@ -135,6 +135,13 @@ test("refuses malformed or unexpected requests", () => {
     "other BGaming key Genecist lacks":  { bet: 100, bet_type: "bet", purchased_feature: "freespin_and_bonus_chance" },
     "empty purchased_feature":           { bet: 100, bet_type: "bet", purchased_feature: "" },
     "null purchased_feature":            { bet: 100, bet_type: "bet", purchased_feature: null },
+    // A paid feature can't be combined with a casino free bet (BGaming's engine rejects it); free
+    // bets play regular spins only. Frontend 1.0.6 never sends these: starting free bets switches
+    // the chance mode off and hides the buy and ante controls.
+    "Regular Bonus buy on a free bet":   { bet: 100, bet_type: "freebet", purchased_feature: "bonus_buy" },
+    "Super Bonus buy on a free bet":     { bet: 100, bet_type: "freebet", purchased_feature: "high_freespin_buy" },
+    "Mutation Spins on a free bet":      { bet: 100, bet_type: "freebet", purchased_feature: "freespin_chance" },
+    "Ante Bet on a free bet":            { bet: 100, bet_type: "freebet", purchased_feature: "bonus_chance" },
     "unknown bet_type":                  { bet: 100, bet_type: "bonus" },
     "missing bet_type":                  { bet: 100 },
     "missing bet":                       { bet_type: "bet" },
