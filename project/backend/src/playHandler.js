@@ -30,7 +30,7 @@ const {
   VALID_BET_MODES,
   centiMultiplierToCents,
 } = require("../../engine");
-const { createRemoteRng } = require("./rng/rngClient");
+const { resolveWithRemoteRng } = require("./rng/rngClient");
 const { maybeCreateGodRng } = require("./godMode");
 
 // req.purchased_feature carries one of BGaming's feature keys (Technical Documentation,
@@ -104,12 +104,17 @@ async function handlePlay(params) {
     ? createInitialRoundState(resolveBetMode(req, config?.purchased_features), betAmountCents, resolveRtpProfile(config?.rtp))
     : round;
 
-  const isBonusMode = roundState.betMode === "bonus" || roundState.betMode === "super";
-  const rng = maybeCreateGodRng(god_data) || (await createRemoteRng(isBonusMode ? 800 : 600));
-
   // Read before resolving: a round resumed mid-feature has no freeSpinTrigger of its own.
   const resumesFreeSpins = roundState.phase === "freespins";
-  const { events, winDeltaCenti } = resolveFullRound(roundState, rng);
+
+  // resolveFullRound mutates the state it's given, so each attempt gets its own copy: the
+  // RNG client resolves the round again from the start if it runs out of prefetched numbers.
+  const resolveOn = (rng) => resolveFullRound(structuredClone(roundState), rng);
+  const isBonusMode = roundState.betMode === "bonus" || roundState.betMode === "super";
+  const godRng = maybeCreateGodRng(god_data);
+  const { events, winDeltaCenti } = godRng
+    ? resolveOn(godRng)
+    : await resolveWithRemoteRng(isBonusMode ? 800 : 600, resolveOn);
   const hasFreeSpins = resumesFreeSpins || events.some((e) => e.type === "freeSpinTrigger");
 
   const winChangeCents = centiMultiplierToCents(winDeltaCenti, roundState.betAmountCents);

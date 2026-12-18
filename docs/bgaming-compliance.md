@@ -68,7 +68,7 @@ From the Pre-Submission Checklist: *"Financial info must be received at every st
   - `sample` — `{enum: [ints], limit}` → array of selected items
   - `shuffle` — `{enum: [ints]}` → shuffled array
 - Random numbers are 32-bit unsigned integers by default.
-- Because a network round-trip per random draw is far too slow for the offline simulation tool (millions of draws), the engine's RNG is an injected interface: a synchronous local PRNG for simulation/tests, and a "prefetch a batch, serve synchronously from the buffer" wrapper around the remote service for the live backend.
+- Because a network round-trip per random draw is far too slow for the offline simulation tool (millions of draws), the engine's RNG is an injected interface: a synchronous local PRNG for simulation/tests, and a "prefetch a batch, serve synchronously from the buffer" wrapper around the remote service for the live backend. A round that needs more numbers than were prefetched gets more from the service and is resolved again from the start over the same numbers, in the same order (`project/backend/src/rng/rngClient.js`), so no number is skipped or used out of order.
 
 ## Currency handling
 
