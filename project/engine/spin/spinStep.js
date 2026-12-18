@@ -2,7 +2,7 @@ const { getReel } = require("../config/reels");
 const { getRtpProfile, profileReelName } = require("../config/rtpProfiles");
 const { drawBoard } = require("../board/drawBoard");
 const { evaluateLines } = require("../wins/lineEvaluator");
-const { buildWinEntries, assignWildMultipliers } = require("../wins/wildMultiplier");
+const { buildWinEntries, markWilds } = require("../wins/winEntries");
 const { checkWincap } = require("../wins/wincap");
 const { getWinLevel } = require("../wins/winLevel");
 const {
@@ -97,7 +97,7 @@ function resolveBaseSpinStep(state, rng, out, reelProvider) {
     state.basePlusBoostApplied = true;
   }
 
-  assignWildMultipliers(board, gameMode, rng);
+  markWilds(board);
 
   // feature_spins buy mode: first spin is a guaranteed SW drop to kick off the sequence.
   // The flag is cleared here so subsequent switch-resolution spins use normal probability.
@@ -116,7 +116,7 @@ function resolveBaseSpinStep(state, rng, out, reelProvider) {
     out.push(events.switchingSymbolsEvent(changes));
     out.push(events.updateBoardEvent(board));
   }
-  assignWildMultipliers(board, gameMode, rng); // picks up any switch-created W cells
+  markWilds(board); // picks up any switch-created W cells
 
   evaluateAndRecordWin(state, board, "basegameWinsCenti", out);
 
@@ -170,7 +170,7 @@ function resolveBuyTriggerStep(state, rng, out, reelProvider) {
   const profile = getRtpProfile(state.rtpProfile);
   const reelStrip = reelProvider(profileReelName(profile, BASE_REEL_BY_MODE[state.betMode]));
   const board = buildSyntheticTriggerBoard(state.freeSpin.mode, reelStrip, rng);
-  assignWildMultipliers(board, "base", rng);
+  markWilds(board);
 
   out.push(events.revealEvent(board, "basegame", randomPaddingPositions(rng, reelStrip), [0, 0, 0, 0, 0, 0]));
 
@@ -215,7 +215,7 @@ function resolveFreeSpinStep(state, rng, out, reelProvider) {
   const profile = getRtpProfile(state.rtpProfile);
   const reelStrip = reelProvider(profileReelName(profile, freeSpin.reelSet));
   const board = drawBoard(reelStrip, rng);
-  assignWildMultipliers(board, gameMode, rng);
+  markWilds(board);
 
   const isBuyRound = state.betMode === "bonus" || state.betMode === "super";
   const dropPosition = maybeDropSwitch(state.switch, gameMode, rng, false, isBuyRound, profile.switchTables);
@@ -235,7 +235,7 @@ function resolveFreeSpinStep(state, rng, out, reelProvider) {
     out.push(events.switchingSymbolsEvent(changes));
     out.push(events.updateBoardEvent(board));
   }
-  assignWildMultipliers(board, gameMode, rng); // picks up any switch-created W cells
+  markWilds(board); // picks up any switch-created W cells
 
   evaluateAndRecordWin(state, board, "freegameWinsCenti", out);
 
@@ -291,7 +291,7 @@ function resolveFreeSpinStep(state, rng, out, reelProvider) {
 
 function evaluateAndRecordWin(state, board, bucketKey, out) {
   const lineResults = evaluateLines(board);
-  const winEntries = buildWinEntries(lineResults, board);
+  const winEntries = buildWinEntries(lineResults);
   const spinWinCenti = winEntries.reduce((sum, winEntry) => sum + winEntry.win, 0);
   state[bucketKey] += spinWinCenti;
 

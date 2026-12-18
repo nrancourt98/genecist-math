@@ -23,20 +23,24 @@ Authoritative rules for the JS port. Source of truth: `./info/wildly-monsters (p
 |---|---|
 | H1-H5 | High-paying symbols (H5 highest) |
 | L1-L5 | Low-paying symbols |
-| W | Wild — substitutes in line evaluation; carries a `multiplier` attribute (always 1 in base game, weighted-random in free-spin modes) |
+| W | Wild — substitutes for every paying symbol in line evaluation. No multiplier (removed 2026-12, see "Wild multiplier (removed)" below) |
 | S | Scatter — count-based tiers: exactly 3 on a board triggers classic Free Spins (R mode), 4 or more triggers Super Free Spins (S mode) directly. **Corrected from an earlier two-symbol design (S + S2)** to this single-symbol, count-tiered one — see docs/architecture.md's judgment-call log, "S2 merged into S". |
 | SW | Switch symbol — triggers a Switch Spins sequence; never pays, never substitutes |
 
 ## Paytable
 
-Multiplier-of-bet, verified verbatim from `game_config.py:32-84`:
+Multiplier-of-bet, as the engine pays it (`project/engine/config/paytable.js`):
 
 | Kind | H5 | H4 | H3 | H2 | H1 | L5 | L4 | L3 | L2 | L1 | W |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 3 | 5 | 2 | 1.5 | 1 | 1 | 0.3 | 0.2 | 0.2 | 0.1 | 0.1 | — |
 | 4 | 10 | 5 | 4 | 2.5 | 2.5 | 1 | 0.6 | 0.6 | 0.3 | 0.3 | — |
-| 5 | 20 | 12.5 | 10 | 7.5 | 7.5 | 3 | 2 | 2 | 1 | 1 | — |
-| 6 | 40 | 25 | 20 | 15 | 15 | 7.5 | 5 | 5 | 2.5 | 2.5 | 50 |
+| 5 | 15 | 12.5 | 10 | 7.5 | 7.5 | 3 | 2 | 2 | 1 | 1 | — |
+| 6 | 20 | 15 | 12.5 | 10 | 10 | 7.5 | 5 | 5 | 2.5 | 2.5 | 20 |
+
+The 5- and 6-of-a-kind high-pay values and the wild's 6-of-a-kind are lower than the Python source's
+(`game_config.py:32-84`: H5 20/40, H4 6-kind 25, H3 20, H2 and H1 15, W 50); they were lowered during the
+first RTP tuning (commits b0d899c, f51d4d1), and every certification since uses these values.
 
 S, SW never appear in the paytable — they never contribute a line win directly.
 
@@ -51,19 +55,13 @@ For each of the 35 paylines, scanning from reel 0:
 
 This yields the same shape as the real `winInfo` events: one win entry per winning line, each with `symbol`, `kind`, `win`, `positions[]`, `meta`.
 
-## Wild multiplier
+## Wild multiplier (removed)
 
-- Base game: every W has `multiplier: 1` — no effect.
-- Both free-spin modes (R and S): every W drawn independently rolls a multiplier from this weighted bag (verified `game_config.py:256`, applied via `game_override.py:19-26`):
+**Removed in 2026-12**: the frontend has no way to show a wild's multiplier, so wilds now only substitute. A line's win is its paytable value, in every mode.
 
-  | Multiplier | 2 | 3 | 4 | 5 | 10 | 20 | 50 |
-  |---|---|---|---|---|---|---|---|
-  | Weight | 100 | 50 | 50 | 50 | 30 | 20 | 5 |
+What it used to be, from the Python source: in both free-spin modes every W rolled a multiplier from a weighted bag (2x-50x, weights 100/50/50/50/30/20/5, `game_config.py:256`), and a winning line paid its base win times the sum of its wilds' multipliers. Base-game wilds were always x1, so removing it changed only free-spin payouts; the free spins were re-tuned to make up the value (see `docs/architecture.md`'s judgment-call log, "wild multipliers removed").
 
-  (total weight 305 → 2x≈32.8%, 3/4/5x≈16.4% each, 10x≈9.8%, 20x≈6.6%, 50x≈1.6%)
-
-- **Line multiplier** (best-available reading of `readme.txt`, a generic template doc — validate once the engine is testable, not 100% certain): for a winning line, sum the `multiplier` values of every W that participates in that line's winning run, **counting only wilds whose multiplier is >1** (a multiplier of exactly 1 contributes nothing to the sum). If no qualifying wild is on the line, `lineMultiplier` defaults to 1.
-- Final line win = `winWithoutMult * lineMultiplier * globalMultiplier`. `globalMultiplier` is always 1 in this game (a generic engine field with no active mechanic here) — carried through for event-shape fidelity only.
+`winInfo` entries keep their `meta` multiplier fields (`multiplier`, `lineMultiplier`, `globalMult`, all always 1, and `winWithoutMult`, always equal to `win`), because the frontend's event types expect them. Wild cells on boards carry `wild: true` and no `multiplier`.
 
 ## Switch Spins feature
 

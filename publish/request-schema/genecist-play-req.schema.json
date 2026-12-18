@@ -1,0 +1,81 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "GenecistPlayRequest",
+  "oneOf": [
+    {
+      "title": "Spin",
+      "description": "A regular spin (one play call, settled at once), a free bet spin, or the second play call that settles a round with free spins. Carries no purchased_feature.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bet", "bet_type"],
+      "properties": {
+        "bet": {
+          "description": "Bet level in the currency's smallest unit. The runner checks it against the session's bet_limits, or freebets_limits for a free bet.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "bet_type": {
+          "description": "\"freebet\" while the player has free bets available, \"bet\" otherwise.",
+          "type": "string",
+          "enum": ["bet", "freebet"],
+          "maxLength": 7
+        }
+      }
+    },
+    {
+      "title": "BonusBuy",
+      "description": "The first play call of a bought bonus round. bonus_buy is the Regular Bonus (100x the bet), high_freespin_buy the Super Bonus (300x). The round continues with a Spin request that settles it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bet", "bet_type", "purchased_feature"],
+      "properties": {
+        "bet": {
+          "description": "Bet level in the currency's smallest unit; the price charged is this times the feature's multiplier.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "bet_type": {
+          "description": "Always \"bet\": a bonus can't be bought with a casino free bet. Free bets are played as regular spins only.",
+          "type": "string",
+          "enum": ["bet"],
+          "maxLength": 3
+        },
+        "purchased_feature": {
+          "description": "The bonus being bought. Must also be listed in the session's config.purchased_features.",
+          "type": "string",
+          "enum": ["bonus_buy", "high_freespin_buy"],
+          "maxLength": 17
+        }
+      }
+    },
+    {
+      "title": "ChanceSpin",
+      "description": "A spin in a chance mode, sent on every spin while the mode is on. freespin_chance is Mutation Spins (20x the bet per spin), bonus_chance the Ante Bet (1.25x the bet per spin). A spin that triggers free spins continues with a Spin request that settles it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bet", "bet_type", "purchased_feature"],
+      "properties": {
+        "bet": {
+          "description": "Bet level in the currency's smallest unit; the price charged is this times the mode's multiplier.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "bet_type": {
+          "description": "Always \"bet\": a chance mode can't be played with a casino free bet. Free bets are played as regular spins only, and the game switches a chance mode off when free bets start.",
+          "type": "string",
+          "enum": ["bet"],
+          "maxLength": 3
+        },
+        "purchased_feature": {
+          "description": "The chance mode in use. Must also be listed in the session's config.purchased_features.",
+          "type": "string",
+          "enum": ["freespin_chance", "bonus_chance"],
+          "maxLength": 15
+        }
+      }
+    }
+  ]
+}

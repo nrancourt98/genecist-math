@@ -72,12 +72,17 @@ const SYMBOL_COUNT_BAG = [
 //   accounted for 93% of total win). RESTACK is kept far rarer than INITIAL specifically
 //   to keep that compounding tail negligible while still allowing it in principle, since
 //   the designer wants stacking preserved as a mechanic, not removed.
-// Natural FS (base/baseplus modes): R=23 → ~37% trigger rate over 10 spins, calibrated to
-// give ~96% total base-mode RTP without over-powering natural free spins.
-// Buy FS (bonus/super): keeps the original R=14 (~52% over 10 spins) so bonus/super
-// maintain their richer switch frequency without needing heavy FR0_BUY weight adjustments.
-const INITIAL_DROP_CHANCE_ONE_IN = { base: 31, R: 23, S: 14 };
-const INITIAL_DROP_CHANCE_ONE_IN_BUY = { base: 31, R: 14, S: 14 };
+// Free-spin rates were raised in 2026-12 when wild multipliers were removed (they had carried
+// ~75% of every free-spin session's value; see docs/architecture.md, "wild multipliers
+// removed"). Switch Spins are now the main source of free-spin value, alongside the wild boost
+// on the free-spin strips (data/reelWeights.js WILD_BOOST):
+// - natural FS (base, baseplus, feature_spins): R 1-in-23 -> 1-in-12, S 1-in-14 -> 1-in-9
+// - bought FS (bonus, super): R 1-in-14 -> 1-in-6, S 1-in-14 -> 1-in-9
+// Each step at these sizes is coarse (1-in-8 vs 1-in-9 is ~30% of a super session's value), so
+// the final centring is done with the wild-boost counts and the spins-award bags.
+// base is the base game's own rate and was not changed.
+const INITIAL_DROP_CHANCE_ONE_IN = { base: 31, R: 12, S: 9 };
+const INITIAL_DROP_CHANCE_ONE_IN_BUY = { base: 31, R: 6, S: 9 };
 const RESTACK_DROP_CHANCE_ONE_IN = { base: 4000, R: 2500, S: 3000 };
 
 // Base game and S-mode both block further SW drops once switch_symbols reaches 9 unique
@@ -94,10 +99,10 @@ const BLOCKS_AT_SYMBOL_CAP = { base: true, R: false, S: true };
 // paying symbol (H5). Expressed as 1-in-N: N=2 → 50%, N=5 → 20%, N=10 → 10%.
 // Base game stays at 50/50 (randBool). Bonus modes can be dialled toward H5 to reduce
 // per-trigger RTP contribution while keeping trigger frequency high.
-// R/S: 0 = always H5, never W. Bonus switch fires frequently (INITIAL=25, ~46% per session)
-// but always creates H5 stacks rather than wild floods — this is what allows ~96% total RTP
-// at high trigger frequency. Set R/S to a positive integer (e.g. 10 = 10%) to add occasional
-// wild-mode sequences back, but compensate by lowering FR0/FR1 W by ~1-2 units each.
+// R/S: 0 = always H5, never W. Free-spin switches fire often, and always create H5 stacks
+// rather than wild floods. Since wilds lost their multipliers (2026-12) a wild flood is no
+// longer worth more than an H5 one (a wild prefix pays as the line's first non-wild symbol,
+// often a low one): measured on the bonus buy, R 1-in-2 wild added only ~+2pp, so it stays 0.
 const WILD_CHANCE_ONE_IN = { base: 3, R: 0, S: 0 };
 
 // Weighted selection for switch-target symbols: higher weight = more likely to be chosen.

@@ -72,3 +72,39 @@ unset), since Vite bakes it into the bundle.
 
 Local dev with the patch: open the game with `?token=<dev token>` and proxy `/api` to a runner in
 `vite.config.ts`, e.g. `server: { proxy: { '/api': { target: '<runner url>', changeOrigin: true } } }`.
+
+## Request schema
+
+BGaming validates every `play` request's `req` object (what the frontend sends, before the runner
+passes it to our backend) against a JSON Schema each studio supplies; an invalid `req` gets error
+51100 (BGaming security-audit ticket, 2026-12-15). Ours is
+[`request-schema/genecist-play-req.schema.json`](request-schema/genecist-play-req.schema.json),
+draft-07 like the schemas runner_cli's own generator writes, with one `oneOf` branch per request
+type:
+
+| Branch | `req` | Sent for |
+|---|---|---|
+| `Spin` | `bet`, `bet_type`: `bet` / `freebet` | a regular spin, a free bet spin, and the call that settles a round with free spins |
+| `BonusBuy` | `bet`, `bet_type`: `bet` only, `purchased_feature`: `bonus_buy` / `high_freespin_buy` | the first call of a bought bonus |
+| `ChanceSpin` | `bet`, `bet_type`: `bet` only, `purchased_feature`: `freespin_chance` / `bonus_chance` | every spin while Mutation Spins or the Ante Bet is on |
+
+A paid feature can't be combined with a casino free bet, so only `Spin` accepts `freebet` (BGaming's
+review, 2026-12-16: their engine rejects the combination). The frontend never sends it: starting
+free bets switches a chance mode off and hides the buy and ante controls.
+
+Every object is closed (`additionalProperties: false`), every field is described, strings have
+`maxLength`, and `bet` is an integer from 1 to 2^53-1 (the runner checks the actual bet limits).
+Checked with runner_cli 214b0d9e, whose admin UI has a request-schema page (`/schema` on port
+4000) and whose config takes `game.request_schema: <file>`:
+
+- its linter: "Strictness checks passed", no warnings;
+- loaded into the runner, it passes every request type end to end, and answers 51100 to
+  `bet_mode`, undeclared fields, unknown `bet_type` or feature keys, legacy names, and a missing
+  or negative bet.
+
+`tests/contract/requestSchema.test.js` keeps it honest: the rules above, the requests the
+frontend sends, malformed ones, and the backend's feature keys against the schema's. Change the
+schema together with the backend whenever `req` changes, and send BGaming the new file.
+
+Frontend 1.0.6 (2026-12-15) is the first whose requests all pass it. 1.0.5 sent the Ante Bet as
+`req.bet_mode`, which the schema refuses; 1.0.6 sends it as `purchased_feature: "bonus_chance"`.

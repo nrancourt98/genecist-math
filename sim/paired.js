@@ -13,9 +13,15 @@
 // variants.json: [
 //   { "label": "current" },
 //   { "label": "BR0_94 +5", "derived": { "BR0_94": 58 } },                       // swap count (reelWeights.js DERIVED_REELS)
+//   { "label": "FR1 +10 wilds", "wilds": { "FR1": 455 } },                       // wild-boost count (reelWeights.js WILD_BOOST)
 //   { "label": "richer bag", "bags": { "SPINS_AWARD_BAG_S_BUY": { "1": 50, "2": 26, "3": 20 } } },  // array or {value: count}
+//   { "label": "S 1-in-8", "tables": { "INITIAL_DROP_CHANCE_ONE_IN": { "base": 31, "R": 12, "S": 8 } } }, // any switch table
 //   { "label": "boost 6.10%", "boost": { "hits": 610, "outOf": 10000 } }
 // ]
+// A variant can also regenerate a strip from new "weights", but that reshuffles the whole strip,
+// which on its own moves super RTP by up to ~20pp; see sim/simTasks.js prepareVariant().
+// To compare against the 96% math while running --rtp 94, give a reference variant
+// { "derived": { "BR0_94": 0, "FR1_94": 0, "FR1_BUY_94": 0, "FR0_BUY_94": 0 } }.
 
 'use strict';
 

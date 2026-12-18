@@ -9,7 +9,7 @@ Offline math tools for Genecist. They import the engine directly (no HTTP) and u
 | `npm run certify` | Certification run: every bet mode under every RTP profile, resumable, writes a summary. See below. |
 | `npm run sim -- --mode bonus --n 5000000 --rtp 94` | Direct simulation of one mode (`--all` for every mode). Full report: RTP, hit rate, win distribution, feature rates. |
 | `npm run estimate-base -- --rtp 94` | Variance-reduced base/baseplus RTP (exact trigger probabilities x simulated session values). |
-| `npm run paired -- --sample rounds:super --rtp 94 --variants v.json` | Paired comparison of tuning variants (bag changes, 94% swap counts, boost chance). Measures *differences* precisely. |
+| `npm run paired -- --sample rounds:super --rtp 94 --variants v.json` | Paired comparison of tuning variants (wild-boost counts, 94% swap counts, bags, switch tables, boost chance; see the header of `paired.js`). Measures *differences* precisely. |
 
 All of them take `--workers N` (default: every logical core but one) and `--seed N`. A given seed
 reproduces the same numbers on any machine and worker count.
@@ -68,6 +68,10 @@ Notes:
   `--fresh` to discard and restart, or `--out <dir>` for a separate run.
 - `--profiles 94` runs one profile only. `--scale 0.5` halves every job (and widens the CIs by
   about 1.4x).
+- `--jobs bonus,super` runs only those plan jobs (ids: `sessions-R`, `sessions-S`, `phase-base`,
+  `phase-baseplus`, `super`, `bonus`, `feature_spins`, `base`, `baseplus`). Each job keeps the
+  block seeds it has in a full run, so its numbers are exactly the ones a full run would give.
+  The summary marks the run as partial.
 - `sim/results/` is git-ignored. To share a finished run, copy `summary.md` somewhere tracked
   (for example `docs/certification/`).
 
@@ -82,8 +86,10 @@ Notes:
 
 A mode that comes back outside can be re-centred cheaply. `npm run paired` measures the effect of
 a candidate change (each tuned bag/swap count has a known slope; see the judgment-call log in
-`docs/architecture.md`), then only that profile/mode needs re-certifying (`--profiles`, plus a
-fresh `--out`).
+`docs/architecture.md`), then only that profile/mode needs re-certifying (`--profiles` and/or
+`--jobs`, plus a fresh `--out`). Before reusing the other jobs' results from the earlier run, show
+they can't have moved: run both commits at a small `--scale` and check that those jobs' totals in
+`state.json` are identical.
 
 ## Why a separate PRNG
 

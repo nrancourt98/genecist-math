@@ -5,7 +5,8 @@
 //   npm run certify -- --smoke      # ~2 minute end-to-end check of the whole pipeline
 //
 // Options: --out <dir> (default sim/results/certification), --workers <n>, --scale <x> (multiplies
-// every job's size), --profiles 96,94, --seed <n>, --fresh (discard a previous run's progress).
+// every job's size), --profiles 96,94, --seed <n>, --fresh (discard a previous run's progress),
+// --jobs bonus,super (only these PLAN ids; each keeps its own seeds, so its results match a full run's).
 //
 // For each profile it runs:
 //   - a direct simulation of each bet mode (RTP plus the full win/feature statistics), and
@@ -59,7 +60,7 @@ function blockSizeFor(job) {
 }
 
 function parseArgs(argv) {
-  const args = { out: null, workers: defaultWorkerCount(), scale: 1, profiles: Object.keys(RTP_PROFILES).sort().reverse().join(','), seed: DEFAULT_SEED, fresh: false, smoke: false };
+  const args = { out: null, workers: defaultWorkerCount(), scale: 1, profiles: Object.keys(RTP_PROFILES).sort().reverse().join(','), seed: DEFAULT_SEED, jobs: null, fresh: false, smoke: false };
   for (let i = 0; i < argv.length; i++) {
     const key = argv[i].replace(/^--/, '');
     if (key === 'fresh' || key === 'smoke') { args[key] = true; continue; }
@@ -70,6 +71,10 @@ function parseArgs(argv) {
   args.out = path.resolve(args.out || path.join(REPO, 'sim', 'results', args.smoke ? 'certification-smoke' : 'certification'));
   args.profiles = args.profiles.split(',');
   for (const p of args.profiles) if (!RTP_PROFILES[p]) throw new Error(`Unknown profile "${p}". Valid: ${Object.keys(RTP_PROFILES).join(', ')}`);
+  if (args.jobs) {
+    args.jobs = args.jobs.split(',');
+    for (const j of args.jobs) if (!PLAN.some((spec) => spec.id === j)) throw new Error(`Unknown job "${j}". Valid: ${PLAN.map((spec) => spec.id).join(', ')}`);
+  }
   return args;
 }
 
@@ -96,6 +101,8 @@ function gitCommit() {
 function buildJobs(args) {
   const jobs = [];
   for (const [jobIndex, spec] of PLAN.entries()) {
+    // Filter without renumbering: jobIndex is part of every block's seed.
+    if (args.jobs && !args.jobs.includes(spec.id)) continue;
     for (const profile of args.profiles) {
       const n = Math.max(1, Math.round(spec.n * args.scale));
       const blockSize = Math.min(blockSizeFor(spec), n);
@@ -107,10 +114,11 @@ function buildJobs(args) {
 
 function loadState(args, fingerprint, jobs) {
   const file = path.join(args.out, 'state.json');
-  const config = { seed: args.seed, scale: args.scale, profiles: args.profiles, fingerprint };
+  // The job filter is only recorded for a partial run, so full-run state files from before it still resume.
+  const config = { seed: args.seed, scale: args.scale, profiles: args.profiles, fingerprint, ...(args.jobs && { jobs_filter: args.jobs }) };
   if (fs.existsSync(file) && !args.fresh) {
     const state = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const prev = { seed: state.seed, scale: state.scale, profiles: state.profiles, fingerprint: state.fingerprint };
+    const prev = { seed: state.seed, scale: state.scale, profiles: state.profiles, fingerprint: state.fingerprint, ...(state.jobs_filter && { jobs_filter: state.jobs_filter }) };
     if (JSON.stringify(prev) !== JSON.stringify(config)) {
       throw new Error(`${file} belongs to a different run (${JSON.stringify(prev)} vs now ${JSON.stringify(config)}).\n` +
         'If the engine/sim code changed, results can\'t be combined. Rerun with --fresh to start over, or --out <dir> for a separate run.');
@@ -159,6 +167,7 @@ function writeSummary(args, state, jobs) {
   lines.push(`- Status: ${state.finishedAt ? `finished ${state.finishedAt}` : `in progress (${done}/${jobs.length} jobs done)`}`);
   lines.push(`- Started: ${state.startedAt} · commit \`${state.commit}\` · code fingerprint \`${state.fingerprint}\``);
   lines.push(`- Seed ${state.seed} · scale ${state.scale} · PRNG xoshiro128** (sim/simPrng.js), one seeded stream per block`);
+  if (state.jobs_filter) lines.push(`- Partial run: jobs ${state.jobs_filter.join(', ')} only, with the same per-block seeds as a full run`);
   lines.push(`- Compute time so far: ${dur(Object.values(state.jobs).reduce((a, e) => a + e.elapsedMs, 0))}`, '');
 
   lines.push('## RTP by profile and mode', '');
@@ -172,7 +181,7 @@ function writeSummary(args, state, jobs) {
       const partial = (job) => state.jobs[job.key].blocksDone < job.blocks ? ' (partial)' : '';
       if (mode === 'base' || mode === 'baseplus') {
         const parts = [`${profile}/sessions-R`, `${profile}/sessions-S`, `${profile}/phase-${mode}`].map((k) => byKey[k]);
-        if (parts.every((j) => state.jobs[j.key].totals)) {
+        if (parts.every((j) => j && state.jobs[j.key].totals)) {
           const est = combineBaseEstimate({
             sessR: state.jobs[parts[0].key].totals, sessS: state.jobs[parts[1].key].totals, phase: state.jobs[parts[2].key].totals,
             probs: naturalTriggerProbabilities(profile, mode), cost: BET_MODE_COST_MULTIPLIER[mode],
