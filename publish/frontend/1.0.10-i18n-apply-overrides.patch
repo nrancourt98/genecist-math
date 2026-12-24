@@ -1,0 +1,41 @@
+diff --git a/src/packages/core/src/services/i18n.ts b/src/packages/core/src/services/i18n.ts
+index 43f72c7..58f25dc 100644
+--- a/src/packages/core/src/services/i18n.ts
++++ b/src/packages/core/src/services/i18n.ts
+@@ -233,6 +233,36 @@ class I18n {
+   getLocale(): string {
+     return this.locale;
+   }
++
++  /**
++   * Lays the block `name` of the active locale's texts (e.g. `social`, the en-SOCIAL wording) over the
++   * texts themselves, key by key at every depth: `social.panel.total_bet` replaces `panel.total_bet`
++   * and leaves the rest of `panel` as it is. A locale without that block keeps its texts as they are,
++   * rather than taking another locale's. Call it after {@link init}; {@link setLocale} drops it.
++   *
++   * Added by the Genecist backend team to build 1.0.10 (2026-12-23): `MainGame.initServices()` calls
++   * it, but the delivery had no implementation, so `tsc` stopped the build. Replace it with your own.
++   */
++  public applyOverrides(name: string): void {
++    const block = (this.getLocaleTexts(this.locale) as Record<string, unknown>)[name];
++    if (isTextTree(block)) this.texts = mergeTextTrees(this.texts, block) as Record<string, string | string[]>;
++  }
++}
++
++type TextTree = { [key: string]: unknown };
++
++function isTextTree(value: unknown): value is TextTree {
++  return !!value && typeof value === 'object' && !Array.isArray(value);
++}
++
++/** `base` with every key of `over` laid over it; nested objects are merged, anything else replaced. */
++function mergeTextTrees(base: TextTree, over: TextTree): TextTree {
++  const out: TextTree = { ...base };
++  for (const [key, value] of Object.entries(over)) {
++    const current = out[key];
++    out[key] = isTextTree(value) && isTextTree(current) ? mergeTextTrees(current, value) : value;
++  }
++  return out;
+ }
+ 
+ export const i18n = new I18n();

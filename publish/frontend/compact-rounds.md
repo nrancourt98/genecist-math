@@ -79,3 +79,26 @@ needs to change, we send a new copy. Replace the old one with it as it is.
   frontend would show an error on them instead of playing them. So both go to BGaming together, or
   this frontend first.
 - It's a new frontend version: bump `package.json` (1.0.11 after 1.0.10).
+
+## The 1.0.10 on BGaming's Harbor
+
+To get the game working on BGaming without waiting for a new delivery, we built 1.0.10 ourselves on
+2026-12-24: the `genecist-fe-1.0.10` delivery plus two patches. It went out together with backend 1.1.2.
+
+1. [`compact-rounds.patch`](compact-rounds.patch), as above.
+2. [`1.0.10-i18n-apply-overrides.patch`](1.0.10-i18n-apply-overrides.patch). The delivery didn't
+   build. `MainGame.initServices()` calls `i18n.applyOverrides('social')`, but `I18n` has no such
+   method, so `tsc` stops `npm run release` (TS2339). The patch adds it to
+   `src/packages/core/src/services/i18n.ts`. It lays the `social` block of the active locale's texts
+   over the texts, merging nested keys one by one: `social.panel.total_bet` replaces
+   `panel.total_bet` and keeps the rest of `panel`.
+   - In a social session in English, 27 texts change to the social wording, and none is lost.
+   - A locale without a `social` block (all of them except English) keeps its own texts, rather
+     than taking the English ones.
+
+So in your next delivery:
+
+- Apply both patches, or keep your own `applyOverrides` if you have one: ours is only a stand-in
+  for what your code calls.
+- Please check that the social wording is what you meant.
+- Bump `package.json` to 1.0.11; 1.0.10 is taken.
