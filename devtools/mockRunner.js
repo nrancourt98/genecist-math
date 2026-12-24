@@ -28,6 +28,7 @@
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const { renderStep } = require("./eventVisualizer");
+const { expandRoundResp } = require("../project/backend/src/compactEvents");
 
 function parseArgs(argv) {
   const args = {
@@ -111,6 +112,8 @@ async function playOneRound(args, roundIndex) {
     };
 
     const result = await callPlay(args.url, params);
+    // A round over 80 KB comes compact: shown here as the frontend sees it, once expanded.
+    result.resp = expandRoundResp(result.resp);
     const finance = result.finance[0];
     totalWinChangeCents += finance.win_change;
     if (args.dump) dumpedSteps.push(result);

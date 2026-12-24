@@ -20,6 +20,7 @@ process.env.ENABLE_GOD_MODE = "1";
 const fs = require("fs");
 const path = require("path");
 const { handlePlay } = require("../project/backend/src/playHandler");
+const { expandRoundResp } = require("../project/backend/src/compactEvents");
 const { PROFILES, BET, initSearch, buildRound } = require("./presets/search");
 const { catalog, NOT_APPLICABLE } = require("./presets/catalog");
 
@@ -91,6 +92,8 @@ async function verifyThroughBackend(scenario, round) {
       console.log = log;
     }
     const fail = (why) => { throw new Error(`${scenario.name}: backend replay at rtp ${rtp} ${why}`); };
+    // A Max Win round comes compact (over 80 KB in the standard format): compare what the frontend sees.
+    open = { ...open, resp: expandRoundResp(open.resp) };
     if (JSON.stringify(open.resp.events) !== JSON.stringify(round.events[k])) fail("gave different events");
     if (open.resp.totalWin !== round.summaries[k].total) fail("gave a different total win");
     if (twoCalls && (open.final !== false || settle.final !== true || settle.resp.events.length !== 0)) fail("didn't open and settle normally");

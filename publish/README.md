@@ -73,6 +73,64 @@ unset), since Vite bakes it into the bundle.
 Local dev with the patch: open the game with `?token=<dev token>` and proxy `/api` to a runner in
 `vite.config.ts`, e.g. `server: { proxy: { '/api': { target: '<runner url>', changeOrigin: true } } }`.
 
+## Compact rounds (backend 1.1.2 + a frontend with `genecist-compact-events.ts`)
+
+BGaming's runner refuses any backend response over 102,400 bytes ("response body too large"). BGaming
+confirmed on 2026-12-23 that the limit is fixed. The runner_cli build we test with (214b0d9e) has no
+such limit, which is why it never showed on the demo. In the standard event format:
+
+- the 6 Max Win cheat presets are 168–184 KB;
+- about 2.5% of Regular Bonus and 3.4% of Super Bonus buys are over the limit, a few rounds of Ante
+  Bet and Mutation Spins too;
+- the longest rounds measured are about 300 KB.
+
+So from backend 1.1.2, a `play` response that would be over 80 KB carries its round in a compact form,
+`resp.events_format: "genecist-compact-1"`. The compact form packs board reels, line wins and switched
+symbols into short strings, and sends an all-zero `anticipation` as `0`; every other field goes as it
+is. The frontend expands it back into exactly the standard round as soon as it arrives. The encoder is
+`project/backend/src/compactEvents.js`.
+
+- The Max Win presets come to 23–29 KB compact.
+- Bonus and Super rounds come out 3 to 5 times smaller.
+- The largest of 92,000 random rounds (2026-12-23: 40,000 each of Regular and Super Bonus, 2,000 per
+  other mode and profile) came to 74.5 KB compact, and every one expanded back exactly.
+- About 95% of bought bonuses, and nearly all other rounds, stay in the standard format.
+
+**What the frontend gets**, written up for the frontend dev in
+[`frontend/compact-rounds.md`](frontend/compact-rounds.md):
+
+- [`frontend/genecist-compact-events.ts`](frontend/genecist-compact-events.ts): the decoder, a new file
+  in `src/packages/bgaming/src/api/`. It belongs to us. The dev copies it unchanged; we change it only
+  together with the encoder.
+- One changed line in `bgaming-api-client.ts`: `rpc()` returns `expandCompactRounds(payload.result)`.
+  Every response passes through there, so `play`, `init` with an open round, and `replay` are all
+  covered. A response with no compact round is returned as the same object.
+- `mock/replays/max-win-compact.json`: a compact Max Win round for `npm run dev:mock`
+  (`?round_id=max-win-compact`), written by `node devtools/makeCompactReplayFixture.js`.
+- A "Compact rounds" section in the frontend's README.
+
+All four are in [`frontend/compact-rounds.patch`](frontend/compact-rounds.patch), made against
+`genecist-fe-1.0.10` (`git apply` from the frontend repo's root). `.gitattributes` keeps the patch,
+the decoder and the fixture LF on every checkout, so the patch applies on Windows too.
+
+**How it's checked**
+
+- `tests/contract/compactEvents.test.js` runs that `.ts` file (Node's type stripping, Node 22.18+), and
+  the encoder's own mirror of it, on rounds of every mode and profile, all 168 presets, edge cases and
+  every result shape. Each must expand back to exactly the standard round.
+- On 2026-12-23:
+  - the patch built with the frontend's own `tsc` and Vite build;
+  - through runner_cli 214b0d9e, a Max Win round came back compact (30 KB) on `play`, on `init` with
+    the round open, and on `replay`, and expanded to the standard round each time. The runner
+    re-encodes the JSON (it re-orders keys), standard rounds included, so compare by content.
+
+The dev tools expand compact rounds too: `api-proxy.js` (for the API tester), `mockRunner.js` and
+`makePresets.js`.
+
+**Release order:** backend 1.1.2 needs a frontend with the decoder for its compact rounds. An older
+frontend would fail on them, as it fails on those rounds today. The decoder passes standard rounds
+through untouched, so that frontend can go live first, or both at once; the backend can't go first.
+
 ## Request schema
 
 BGaming validates every `play` request's `req` object (what the frontend sends, before the runner

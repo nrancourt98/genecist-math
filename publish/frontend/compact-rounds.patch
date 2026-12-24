@@ -1,0 +1,199 @@
+diff --git a/README.md b/README.md
+index 95bf72e..64dfb7f 100644
+--- a/README.md
++++ b/README.md
+@@ -44,3 +44,15 @@ http://localhost:5173/?round_id=<round-id>
+ ```
+ 
+ When `round_id` is present the game skips `init`, calls `replay` with that id, shows the replay summary dialog, and then plays the round back.
++
++### Compact rounds
++
++A round too big for BGaming's 100 KB response limit (a Max Win, a long bonus) comes from the Genecist
++backend in a compact form, marked `events_format: "genecist-compact-1"`. The API client turns it back
++into the standard format as soon as it arrives (`src/packages/bgaming/src/api/genecist-compact-events.ts`,
++called from `BgamingApiClient.rpc()`), so the rest of the game never sees the difference. That file
++belongs to the backend: don't edit it here, ask for a new copy.
++
++To see one play, run `npm run dev:mock` and open `http://localhost:5173/?round_id=max-win-compact`:
++a 10,000x Max Win round (Free Spins, then Switch Spins) exactly as the backend sends it, 29 KB instead of
++the 188 KB the standard format would take.
+diff --git a/mock/replays/max-win-compact.json b/mock/replays/max-win-compact.json
+new file mode 100644
+index 0000000..5fa4fcc
+--- /dev/null
++++ b/mock/replays/max-win-compact.json
+@@ -0,0 +1 @@
++{"balance":1999900,"currency":"USD","currency_attributes":{"code":"USD","symbol":"$","subunits":100,"exponent":2},"locale":"en","steps":[{"final":false,"resp":{"events":[{"type":"reveal","board":["L4,H4,H3,L5,H1","H3,H3,H3,H3,H3","L1,L1,L3,L1,L2","L3,L1,L1,S,L1","H3,W,S,L5,H2","H4,H3,S,L4,L5"],"paddingPositions":[441,730,131,667,799,455],"gameType":"basegame","anticipation":0},{"type":"setTotalWin","amount":0},{"type":"freeSpinTrigger","totalFs":10,"positions":[{"reel":3,"row":3},{"reel":4,"row":2},{"reel":5,"row":2}]},{"type":"selectedMode","mode":"R"},{"type":"updateFreeSpin","amount":1,"total":10},{"type":"reveal","board":["L2,H1,L5,L1,L5","W,L2,L5,L2,L5","L1,L1,L4,L1,L2","L5,W,S,L4,L1","L1,L2,L4,L4,L4","L1,L4,L2,SW,L1"],"paddingPositions":[21,670,96,562,972,173],"gameType":"freegame","anticipation":0},{"type":"setTotalWin","amount":0},{"type":"newSwitch","info":{"spins":1,"wild":false,"switch_symbols":["H3"]}},{"type":"newSwitchSpins","spins":1},{"type":"updateSwitchSpins","spins":0},{"type":"reveal","board":["L3,L1,SW,L3,L5","L3,L1,W,L5,L1","L1,L1,L1,L2,L3","L1,L3,L4,L1,L1","L3,L1,S,L4,L4","L1,W,L5,L4,L1"],"paddingPositions":[674,996,932,906,359,431],"gameType":"freegame","anticipation":0},{"type":"winInfo","totalWin":290,"wins":["L1,10,2,111","L1,10,8,121","L1,10,22,122","L1,250,29,110011","L1,10,30,112"]},{"type":"setWin","amount":290,"winLevel":2},{"type":"setTotalWin","amount":290},{"type":"newSwitch","info":{"spins":3,"wild":false,"switch_symbols":["H3","L2","H1","H4","H2"]}},{"type":"newSwitchSpins","spins":3},{"type":"updateSwitchSpins","spins":2},{"type":"reveal","board":["L2,L2,L1,W,L1","H3,L1,L4,L3,L2","W,L4,SW,L1,L3","L4,L4,L2,L5,L4","L2,L3,L1,L3,L1","L4,L5,W,L2,L3"],"paddingPositions":[62,696,586,712,700,264],"gameType":"freegame","anticipation":0},{"type":"switchingSymbols","switchedSymbols":["0,0,H5","0,1,H5","1,0,H5","1,4,H5","3,2,H5","4,0,H5","5,3,H5"]},{"type":"updateBoard","board":["H5,H5,L1,W,L1","H5,L1,L4,L3,H5","W,L4,SW,L1,L3","L4,L4,H5,L5,L4","H5,L3,L1,L3,L1","L4,L5,W,H5,L3"]},{"type":"winInfo","totalWin":1090,"wins":["H5,500,1,000","L1,10,16,210","L4,60,18,3211","H5,500,21,100","L3,20,34,334"]},{"type":"setWin","amount":1090,"winLevel":4},{"type":"setTotalWin","amount":1380},{"type":"newSwitch","info":{"spins":3,"wild":false,"switch_symbols":["H3","L2","H1","H4","H2","L1","L5","L4","L3"]}},{"type":"newSwitchSpins","spins":5},{"type":"updateSwitchSpins","spins":4},{"type":"reveal","board":["H2,L3,L1,H3,L2","L3,L1,L1,L3,L5","L2,L3,L3,L3,H5","L2,L2,L1,W,L4","L2,L2,L1,L1,L2","L3,L1,L2,SW,S"],"paddingPositions":[638,426,822,968,167,395],"gameType":"freegame","anticipation":0},{"type":"switchingSymbols","switchedSymbols":["0,0,H5","0,1,H5","0,2,H5","0,3,H5","0,4,H5","1,0,H5","1,1,H5","1,2,H5","1,3,H5","1,4,H5","2,0,H5","2,1,H5","2,2,H5","2,3,H5","3,0,H5","3,1,H5","3,2,H5","3,4,H5","4,0,H5","4,1,H5","4,2,H5","4,3,H5","4,4,H5","5,0,H5","5,1,H5","5,2,H5"]},{"type":"updateBoard","board":["H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,W,H5","H5,H5,H5,H5,H5","H5,H5,H5,SW,S"]},{"type":"winInfo","totalWin":63500,"wins":["H5,2000,1,000000","H5,2000,2,111111","H5,2000,3,222222","H5,1500,4,33333","H5,1500,5,44444","H5,2000,6,010101","H5,2000,7,101010","H5,2000,8,121212","H5,2000,9,212121","H5,1500,10,23232","H5,2000,11,323232","H5,1500,12,34343","H5,1500,13,43434","H5,2000,14,012210","H5,2000,15,123321","H5,2000,16,210012","H5,2000,17,234432","H5,1500,18,32112","H5,1500,19,43223","H5,2000,20,011110","H5,2000,21,100001","H5,2000,22,122221","H5,2000,23,211112","H5,2000,24,233332","H5,1500,25,32222","H5,1500,26,34444","H5,1500,27,43333","H5,2000,28,001100","H5,2000,29,110011","H5,2000,30,112211","H5,2000,31,221122","H5,2000,32,223322","H5,1500,33,33223","H5,1500,34,33443","H5,1500,35,44334"]},{"type":"setWin","amount":63500,"winLevel":7},{"type":"setTotalWin","amount":64880},{"type":"newSwitch","info":{"spins":3,"wild":false,"switch_symbols":["H3","L2","H1","H4","H2","L1","L5","L4","L3"]}},{"type":"newSwitchSpins","spins":7},{"type":"updateSwitchSpins","spins":6},{"type":"reveal","board":["L3,L1,W,L4,W","L2,L5,L3,L4,L1","H1,L3,L1,L1,L1","L3,L4,L2,L1,L5","L5,L1,H2,L4,L2","L2,L3,L3,H4,SW"],"paddingPositions":[293,36,146,769,610,891],"gameType":"freegame","anticipation":0},{"type":"switchingSymbols","switchedSymbols":["0,0,H5","0,1,H5","0,3,H5","1,0,H5","1,1,H5","1,2,H5","1,3,H5","1,4,H5","2,0,H5","2,1,H5","2,2,H5","2,3,H5","2,4,H5","3,0,H5","3,1,H5","3,2,H5","3,3,H5","3,4,H5","4,0,H5","4,1,H5","4,2,H5","4,3,H5","4,4,H5","5,0,H5","5,1,H5","5,2,H5","5,3,H5"]},{"type":"updateBoard","board":["H5,H5,W,H5,W","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,SW"]},{"type":"winInfo","totalWin":67500,"wins":["H5,2000,1,000000","H5,2000,2,111111","H5,2000,3,222222","H5,2000,4,333333","H5,1500,5,44444","H5,2000,6,010101","H5,2000,7,101010","H5,2000,8,121212","H5,2000,9,212121","H5,2000,10,232323","H5,2000,11,323232","H5,1500,12,34343","H5,2000,13,434343","H5,2000,14,012210","H5,2000,15,123321","H5,2000,16,210012","H5,2000,17,234432","H5,2000,18,321123","H5,1500,19,43223","H5,2000,20,011110","H5,2000,21,100001","H5,2000,22,122221","H5,2000,23,211112","H5,2000,24,233332","H5,2000,25,322223","H5,2000,26,344443","H5,1500,27,43333","H5,2000,28,001100","H5,2000,29,110011","H5,2000,30,112211","H5,2000,31,221122","H5,2000,32,223322","H5,2000,33,332233","H5,2000,34,334433","H5,1500,35,44334"]},{"type":"setWin","amount":67500,"winLevel":7},{"type":"setTotalWin","amount":132380},{"type":"newSwitch","info":{"spins":3,"wild":false,"switch_symbols":["H3","L2","H1","H4","H2","L1","L5","L4","L3"]}},{"type":"newSwitchSpins","spins":9},{"type":"updateSwitchSpins","spins":8},{"type":"reveal","board":["H1,L2,L3,W,L5","W,L2,L1,H1,L2","L3,L1,L3,L3,S","L3,W,H5,L4,L4","SW,L4,L3,L4,L4","L3,W,L2,W,S"],"paddingPositions":[953,305,219,745,120,225],"gameType":"freegame","anticipation":0},{"type":"switchingSymbols","switchedSymbols":["0,0,H5","0,1,H5","0,2,H5","0,4,H5","1,1,H5","1,2,H5","1,3,H5","1,4,H5","2,0,H5","2,1,H5","2,2,H5","2,3,H5","3,0,H5","3,3,H5","3,4,H5","4,1,H5","4,2,H5","4,3,H5","4,4,H5","5,0,H5","5,2,H5"]},{"type":"updateBoard","board":["H5,H5,H5,W,H5","W,H5,H5,H5,H5","H5,H5,H5,H5,S","H5,W,H5,H5,H5","SW,H5,H5,H5,H5","H5,W,H5,W,S"]},{"type":"winInfo","totalWin":54000,"wins":["H5,1000,1,0000","H5,2000,2,111111","H5,2000,3,222222","H5,2000,4,333333","H5,1000,6,0101","H5,2000,7,101010","H5,2000,8,121212","H5,2000,9,212121","H5,2000,10,232323","H5,2000,11,323232","H5,1500,12,34343","H5,2000,14,012210","H5,2000,15,123321","H5,2000,16,210012","H5,2000,18,321123","H5,1500,19,43223","H5,2000,20,011110","H5,1000,21,1000","H5,2000,22,122221","H5,2000,23,211112","H5,2000,24,233332","H5,2000,25,322223","H5,1500,27,43333","H5,1000,28,0011","H5,2000,29,110011","H5,2000,30,112211","H5,2000,31,221122","H5,2000,32,223322","H5,2000,33,332233","H5,1500,35,44334"]},{"type":"setWin","amount":54000,"winLevel":7},{"type":"setTotalWin","amount":186380},{"type":"newSwitch","info":{"spins":3,"wild":false,"switch_symbols":["H3","L2","H1","H4","H2","L1","L5","L4","L3"]}},{"type":"newSwitchSpins","spins":11},{"type":"updateSwitchSpins","spins":10},{"type":"reveal","board":["L1,L2,L2,L4,W","L1,L4,L4,L4,L3","L1,L2,H1,L3,L1","L3,L2,L4,W,L1","L1,W,L4,H2,L3","L3,SW,L4,H2,L4"],"paddingPositions":[685,785,274,327,361,587],"gameType":"freegame","anticipation":0},{"type":"switchingSymbols","switchedSymbols":["0,0,H5","0,1,H5","0,2,H5","0,3,H5","1,0,H5","1,1,H5","1,2,H5","1,3,H5","1,4,H5","2,0,H5","2,1,H5","2,2,H5","2,3,H5","2,4,H5","3,0,H5","3,1,H5","3,2,H5","3,4,H5","4,0,H5","4,2,H5","4,3,H5","4,4,H5","5,0,H5","5,2,H5","5,3,H5","5,4,H5"]},{"type":"updateBoard","board":["H5,H5,H5,H5,W","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,W,H5","H5,W,H5,H5,H5","H5,SW,H5,H5,H5"]},{"type":"winInfo","totalWin":66000,"wins":["H5,2000,1,000000","H5,1500,2,11111","H5,2000,3,222222","H5,2000,4,333333","H5,2000,5,444444","H5,1500,6,01010","H5,2000,7,101010","H5,2000,8,121212","H5,1500,9,21212","H5,2000,10,232323","H5,2000,11,323232","H5,2000,12,343434","H5,2000,13,434343","H5,2000,14,012210","H5,1500,15,12332","H5,2000,16,210012","H5,2000,17,234432","H5,2000,18,321123","H5,2000,19,432234","H5,2000,20,011110","H5,1500,21,10000","H5,1500,22,12222","H5,2000,23,211112","H5,2000,24,233332","H5,2000,25,322223","H5,2000,26,344443","H5,2000,27,433334","H5,2000,28,001100","H5,1500,29,11001","H5,1500,30,11221","H5,2000,31,221122","H5,2000,32,223322","H5,2000,33,332233","H5,2000,34,334433","H5,2000,35,443344"]},{"type":"setWin","amount":66000,"winLevel":7},{"type":"setTotalWin","amount":252380},{"type":"newSwitch","info":{"spins":3,"wild":false,"switch_symbols":["H3","L2","H1","H4","H2","L1","L5","L4","L3"]}},{"type":"newSwitchSpins","spins":13},{"type":"updateSwitchSpins","spins":12},{"type":"reveal","board":["L3,L1,W,SW,W","W,L2,W,L4,L5","W,L2,H3,L5,L3","L2,L1,H4,L2,L4","W,L2,L3,L2,L3","L2,L1,L1,L3,L1"],"paddingPositions":[659,537,577,254,815,634],"gameType":"freegame","anticipation":0},{"type":"switchingSymbols","switchedSymbols":["0,0,H5","0,1,H5","1,1,H5","1,3,H5","1,4,H5","2,1,H5","2,2,H5","2,3,H5","2,4,H5","3,0,H5","3,1,H5","3,2,H5","3,3,H5","3,4,H5","4,1,H5","4,2,H5","4,3,H5","4,4,H5","5,0,H5","5,1,H5","5,2,H5","5,3,H5","5,4,H5"]},{"type":"updateBoard","board":["H5,H5,W,SW,W","W,H5,W,H5,H5","W,H5,H5,H5,H5","H5,H5,H5,H5,H5","W,H5,H5,H5,H5","H5,H5,H5,H5,H5"]},{"type":"winInfo","totalWin":54000,"wins":["H5,2000,1,000000","H5,2000,2,111111","H5,2000,3,222222","H5,2000,5,444444","H5,2000,6,010101","H5,2000,7,101010","H5,2000,8,121212","H5,2000,9,212121","H5,2000,10,232323","H5,2000,13,434343","H5,2000,14,012210","H5,2000,15,123321","H5,2000,16,210012","H5,2000,17,234432","H5,2000,19,432234","H5,2000,20,011110","H5,2000,21,100001","H5,2000,22,122221","H5,2000,23,211112","H5,2000,24,233332","H5,2000,27,433334","H5,2000,28,001100","H5,2000,29,110011","H5,2000,30,112211","H5,2000,31,221122","H5,2000,32,223322","H5,2000,35,443344"]},{"type":"setWin","amount":54000,"winLevel":7},{"type":"setTotalWin","amount":306380},{"type":"newSwitch","info":{"spins":3,"wild":false,"switch_symbols":["H3","L2","H1","H4","H2","L1","L5","L4","L3"]}},{"type":"newSwitchSpins","spins":15},{"type":"updateSwitchSpins","spins":14},{"type":"reveal","board":["H1,L1,L5,L4,L5","L5,H1,L3,L2,L1","H2,L3,L2,L1,L4","L2,L5,L3,L4,L5","L3,L2,L5,L2,L2","L1,L2,W,SW,L2"],"paddingPositions":[959,938,732,348,973,165],"gameType":"freegame","anticipation":0},{"type":"switchingSymbols","switchedSymbols":["0,0,H5","0,1,H5","0,2,H5","0,3,H5","0,4,H5","1,0,H5","1,1,H5","1,2,H5","1,3,H5","1,4,H5","2,0,H5","2,1,H5","2,2,H5","2,3,H5","2,4,H5","3,0,H5","3,1,H5","3,2,H5","3,3,H5","3,4,H5","4,0,H5","4,1,H5","4,2,H5","4,3,H5","4,4,H5","5,0,H5","5,1,H5","5,4,H5"]},{"type":"updateBoard","board":["H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,W,SW,H5"]},{"type":"winInfo","totalWin":66000,"wins":["H5,2000,1,000000","H5,2000,2,111111","H5,2000,3,222222","H5,1500,4,33333","H5,2000,5,444444","H5,2000,6,010101","H5,2000,7,101010","H5,2000,8,121212","H5,2000,9,212121","H5,1500,10,23232","H5,2000,11,323232","H5,2000,12,343434","H5,1500,13,43434","H5,2000,14,012210","H5,2000,15,123321","H5,2000,16,210012","H5,2000,17,234432","H5,1500,18,32112","H5,2000,19,432234","H5,2000,20,011110","H5,2000,21,100001","H5,2000,22,122221","H5,2000,23,211112","H5,2000,24,233332","H5,1500,25,32222","H5,1500,26,34444","H5,2000,27,433334","H5,2000,28,001100","H5,2000,29,110011","H5,2000,30,112211","H5,2000,31,221122","H5,2000,32,223322","H5,1500,33,33223","H5,1500,34,33443","H5,2000,35,443344"]},{"type":"setWin","amount":66000,"winLevel":7},{"type":"setTotalWin","amount":372380},{"type":"newSwitch","info":{"spins":3,"wild":false,"switch_symbols":["H3","L2","H1","H4","H2","L1","L5","L4","L3"]}},{"type":"newSwitchSpins","spins":17},{"type":"updateSwitchSpins","spins":16},{"type":"reveal","board":["W,L4,W,L3,L3","L2,L2,L1,L5,H1","L5,L5,L2,L5,L3","L1,L5,W,L1,L5","L1,L2,L2,L1,L5","L2,L2,L1,SW,H1"],"paddingPositions":[859,538,473,697,284,237],"gameType":"freegame","anticipation":0},{"type":"switchingSymbols","switchedSymbols":["0,1,H5","0,3,H5","0,4,H5","1,0,H5","1,1,H5","1,2,H5","1,3,H5","1,4,H5","2,0,H5","2,1,H5","2,2,H5","2,3,H5","2,4,H5","3,0,H5","3,1,H5","3,3,H5","3,4,H5","4,0,H5","4,1,H5","4,2,H5","4,3,H5","4,4,H5","5,0,H5","5,1,H5","5,2,H5","5,4,H5"]},{"type":"updateBoard","board":["W,H5,W,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,W,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,SW,H5"]},{"type":"winInfo","totalWin":66000,"wins":["H5,2000,1,000000","H5,2000,2,111111","H5,2000,3,222222","H5,1500,4,33333","H5,2000,5,444444","H5,2000,6,010101","H5,2000,7,101010","H5,2000,8,121212","H5,2000,9,212121","H5,1500,10,23232","H5,2000,11,323232","H5,2000,12,343434","H5,1500,13,43434","H5,2000,14,012210","H5,2000,15,123321","H5,2000,16,210012","H5,2000,17,234432","H5,1500,18,32112","H5,2000,19,432234","H5,2000,20,011110","H5,2000,21,100001","H5,2000,22,122221","H5,2000,23,211112","H5,2000,24,233332","H5,1500,25,32222","H5,1500,26,34444","H5,2000,27,433334","H5,2000,28,001100","H5,2000,29,110011","H5,2000,30,112211","H5,2000,31,221122","H5,2000,32,223322","H5,1500,33,33223","H5,1500,34,33443","H5,2000,35,443344"]},{"type":"setWin","amount":66000,"winLevel":7},{"type":"setTotalWin","amount":438380},{"type":"newSwitch","info":{"spins":3,"wild":false,"switch_symbols":["H3","L2","H1","H4","H2","L1","L5","L4","L3"]}},{"type":"newSwitchSpins","spins":19},{"type":"updateSwitchSpins","spins":18},{"type":"reveal","board":["L3,L1,W,L3,L3","L3,SW,W,L2,L2","L1,L2,L5,L4,L2","L3,L2,L2,L5,L1","W,L2,L3,L3,L2","H3,L2,L4,L2,L1"],"paddingPositions":[116,101,478,525,245,15],"gameType":"freegame","anticipation":0},{"type":"switchingSymbols","switchedSymbols":["0,0,H5","0,1,H5","0,3,H5","0,4,H5","1,0,H5","1,3,H5","1,4,H5","2,0,H5","2,1,H5","2,2,H5","2,3,H5","2,4,H5","3,0,H5","3,1,H5","3,2,H5","3,3,H5","3,4,H5","4,1,H5","4,2,H5","4,3,H5","4,4,H5","5,0,H5","5,1,H5","5,2,H5","5,3,H5","5,4,H5"]},{"type":"updateBoard","board":["H5,H5,W,H5,H5","H5,SW,W,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","W,H5,H5,H5,H5","H5,H5,H5,H5,H5"]},{"type":"winInfo","totalWin":52000,"wins":["H5,2000,1,000000","H5,2000,3,222222","H5,2000,4,333333","H5,2000,5,444444","H5,2000,7,101010","H5,2000,8,121212","H5,2000,10,232323","H5,2000,11,323232","H5,2000,12,343434","H5,2000,13,434343","H5,2000,15,123321","H5,2000,17,234432","H5,2000,18,321123","H5,2000,19,432234","H5,2000,21,100001","H5,2000,22,122221","H5,2000,24,233332","H5,2000,25,322223","H5,2000,26,344443","H5,2000,27,433334","H5,2000,28,001100","H5,2000,31,221122","H5,2000,32,223322","H5,2000,33,332233","H5,2000,34,334433","H5,2000,35,443344"]},{"type":"setWin","amount":52000,"winLevel":7},{"type":"setTotalWin","amount":490380},{"type":"newSwitch","info":{"spins":3,"wild":false,"switch_symbols":["H3","L2","H1","H4","H2","L1","L5","L4","L3"]}},{"type":"newSwitchSpins","spins":21},{"type":"updateSwitchSpins","spins":20},{"type":"reveal","board":["L3,L5,L4,L2,H1","L5,L3,L5,W,L4","L4,L3,L4,L5,L1","L1,L2,L5,L1,L2","H2,L5,L4,L2,SW","H3,L1,L1,L3,L1"],"paddingPositions":[111,109,468,540,578,190],"gameType":"freegame","anticipation":0},{"type":"switchingSymbols","switchedSymbols":["0,0,H5","0,1,H5","0,2,H5","0,3,H5","0,4,H5","1,0,H5","1,1,H5","1,2,H5","1,4,H5","2,0,H5","2,1,H5","2,2,H5","2,3,H5","2,4,H5","3,0,H5","3,1,H5","3,2,H5","3,3,H5","3,4,H5","4,0,H5","4,1,H5","4,2,H5","4,3,H5","5,0,H5","5,1,H5","5,2,H5","5,3,H5","5,4,H5"]},{"type":"updateBoard","board":["H5,H5,H5,H5,H5","H5,H5,H5,W,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,SW","H5,H5,H5,H5,H5"]},{"type":"winInfo","totalWin":66000,"wins":["H5,2000,1,000000","H5,2000,2,111111","H5,2000,3,222222","H5,2000,4,333333","H5,1000,5,4444","H5,2000,6,010101","H5,2000,7,101010","H5,2000,8,121212","H5,2000,9,212121","H5,2000,10,232323","H5,2000,11,323232","H5,2000,12,343434","H5,1000,13,4343","H5,2000,14,012210","H5,2000,15,123321","H5,2000,16,210012","H5,2000,17,234432","H5,2000,18,321123","H5,2000,19,432234","H5,2000,20,011110","H5,2000,21,100001","H5,2000,22,122221","H5,2000,23,211112","H5,2000,24,233332","H5,2000,25,322223","H5,1000,26,3444","H5,2000,27,433334","H5,2000,28,001100","H5,2000,29,110011","H5,2000,30,112211","H5,2000,31,221122","H5,2000,32,223322","H5,2000,33,332233","H5,2000,34,334433","H5,1000,35,4433"]},{"type":"setWin","amount":66000,"winLevel":7},{"type":"setTotalWin","amount":556380},{"type":"newSwitch","info":{"spins":3,"wild":false,"switch_symbols":["H3","L2","H1","H4","H2","L1","L5","L4","L3"]}},{"type":"newSwitchSpins","spins":23},{"type":"updateSwitchSpins","spins":22},{"type":"reveal","board":["L4,L1,L1,L3,W","L3,L1,L1,L1,L4","L3,L1,L3,W,L5","SW,H4,L3,L5,H1","H3,L4,L2,L4,H1","L3,L3,L1,L3,L3"],"paddingPositions":[592,849,623,374,742,122],"gameType":"freegame","anticipation":0},{"type":"switchingSymbols","switchedSymbols":["0,0,H5","0,1,H5","0,2,H5","0,3,H5","1,0,H5","1,1,H5","1,2,H5","1,3,H5","1,4,H5","2,0,H5","2,1,H5","2,2,H5","2,4,H5","3,1,H5","3,2,H5","3,3,H5","3,4,H5","4,0,H5","4,1,H5","4,2,H5","4,3,H5","4,4,H5","5,0,H5","5,1,H5","5,2,H5","5,3,H5","5,4,H5"]},{"type":"updateBoard","board":["H5,H5,H5,H5,W","H5,H5,H5,H5,H5","H5,H5,H5,W,H5","SW,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5"]},{"type":"winInfo","totalWin":62500,"wins":["H5,500,1,000","H5,2000,2,111111","H5,2000,3,222222","H5,2000,4,333333","H5,2000,5,444444","H5,2000,6,010101","H5,500,7,101","H5,2000,8,121212","H5,2000,9,212121","H5,2000,10,232323","H5,2000,11,323232","H5,2000,12,343434","H5,2000,13,434343","H5,2000,14,012210","H5,2000,15,123321","H5,500,16,210","H5,2000,17,234432","H5,2000,18,321123","H5,2000,19,432234","H5,2000,20,011110","H5,500,21,100","H5,2000,22,122221","H5,2000,23,211112","H5,2000,24,233332","H5,2000,25,322223","H5,2000,26,344443","H5,2000,27,433334","H5,2000,28,001100","H5,500,29,110","H5,2000,30,112211","H5,2000,31,221122","H5,2000,32,223322","H5,2000,33,332233","H5,2000,34,334433","H5,2000,35,443344"]},{"type":"setWin","amount":62500,"winLevel":7},{"type":"setTotalWin","amount":618880},{"type":"newSwitch","info":{"spins":3,"wild":false,"switch_symbols":["H3","L2","H1","H4","H2","L1","L5","L4","L3"]}},{"type":"newSwitchSpins","spins":25},{"type":"updateSwitchSpins","spins":24},{"type":"reveal","board":["L5,L2,L3,L1,L4","L2,L1,L3,H2,L1","L3,H3,L5,L5,L2","L1,L3,L2,L2,L1","H1,L4,L3,L5,H2","L3,L2,L2,L2,SW"],"paddingPositions":[120,633,501,805,93,510],"gameType":"freegame","anticipation":0},{"type":"switchingSymbols","switchedSymbols":["0,0,H5","0,1,H5","0,2,H5","0,3,H5","0,4,H5","1,0,H5","1,1,H5","1,2,H5","1,3,H5","1,4,H5","2,0,H5","2,1,H5","2,2,H5","2,3,H5","2,4,H5","3,0,H5","3,1,H5","3,2,H5","3,3,H5","3,4,H5","4,0,H5","4,1,H5","4,2,H5","4,3,H5","4,4,H5","5,0,H5","5,1,H5","5,2,H5","5,3,H5"]},{"type":"updateBoard","board":["H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,SW"]},{"type":"winInfo","totalWin":67500,"wins":["H5,2000,1,000000","H5,2000,2,111111","H5,2000,3,222222","H5,2000,4,333333","H5,1500,5,44444","H5,2000,6,010101","H5,2000,7,101010","H5,2000,8,121212","H5,2000,9,212121","H5,2000,10,232323","H5,2000,11,323232","H5,1500,12,34343","H5,2000,13,434343","H5,2000,14,012210","H5,2000,15,123321","H5,2000,16,210012","H5,2000,17,234432","H5,2000,18,321123","H5,1500,19,43223","H5,2000,20,011110","H5,2000,21,100001","H5,2000,22,122221","H5,2000,23,211112","H5,2000,24,233332","H5,2000,25,322223","H5,2000,26,344443","H5,1500,27,43333","H5,2000,28,001100","H5,2000,29,110011","H5,2000,30,112211","H5,2000,31,221122","H5,2000,32,223322","H5,2000,33,332233","H5,2000,34,334433","H5,1500,35,44334"]},{"type":"setWin","amount":67500,"winLevel":7},{"type":"setTotalWin","amount":686380},{"type":"newSwitch","info":{"spins":3,"wild":false,"switch_symbols":["H3","L2","H1","H4","H2","L1","L5","L4","L3"]}},{"type":"newSwitchSpins","spins":27},{"type":"updateSwitchSpins","spins":26},{"type":"reveal","board":["L5,L2,L4,L3,L5","L1,L1,L2,L2,L5","L4,L1,L2,L1,L1","L3,L3,L5,L2,L1","L2,L2,L4,L5,W","L2,L1,H1,L1,SW"],"paddingPositions":[981,388,186,3,743,943],"gameType":"freegame","anticipation":0},{"type":"switchingSymbols","switchedSymbols":["0,0,H5","0,1,H5","0,2,H5","0,3,H5","0,4,H5","1,0,H5","1,1,H5","1,2,H5","1,3,H5","1,4,H5","2,0,H5","2,1,H5","2,2,H5","2,3,H5","2,4,H5","3,0,H5","3,1,H5","3,2,H5","3,3,H5","3,4,H5","4,0,H5","4,1,H5","4,2,H5","4,3,H5","5,0,H5","5,1,H5","5,2,H5","5,3,H5"]},{"type":"updateBoard","board":["H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,W","H5,H5,H5,H5,SW"]},{"type":"winInfo","totalWin":67500,"wins":["H5,2000,1,000000","H5,2000,2,111111","H5,2000,3,222222","H5,2000,4,333333","H5,1500,5,44444","H5,2000,6,010101","H5,2000,7,101010","H5,2000,8,121212","H5,2000,9,212121","H5,2000,10,232323","H5,2000,11,323232","H5,1500,12,34343","H5,2000,13,434343","H5,2000,14,012210","H5,2000,15,123321","H5,2000,16,210012","H5,2000,17,234432","H5,2000,18,321123","H5,1500,19,43223","H5,2000,20,011110","H5,2000,21,100001","H5,2000,22,122221","H5,2000,23,211112","H5,2000,24,233332","H5,2000,25,322223","H5,2000,26,344443","H5,1500,27,43333","H5,2000,28,001100","H5,2000,29,110011","H5,2000,30,112211","H5,2000,31,221122","H5,2000,32,223322","H5,2000,33,332233","H5,2000,34,334433","H5,1500,35,44334"]},{"type":"setWin","amount":67500,"winLevel":7},{"type":"setTotalWin","amount":753880},{"type":"newSwitch","info":{"spins":3,"wild":false,"switch_symbols":["H3","L2","H1","H4","H2","L1","L5","L4","L3"]}},{"type":"newSwitchSpins","spins":29},{"type":"updateSwitchSpins","spins":28},{"type":"reveal","board":["L4,L2,L4,L1,L1","L2,L5,L5,L1,L5","H2,L4,L3,L5,SW","L2,L5,L3,L5,L3","L5,L2,L1,L1,L4","L4,L1,L3,L1,H1"],"paddingPositions":[671,593,804,297,569,285],"gameType":"freegame","anticipation":0},{"type":"switchingSymbols","switchedSymbols":["0,0,H5","0,1,H5","0,2,H5","0,3,H5","0,4,H5","1,0,H5","1,1,H5","1,2,H5","1,3,H5","1,4,H5","2,0,H5","2,1,H5","2,2,H5","2,3,H5","3,0,H5","3,1,H5","3,2,H5","3,3,H5","3,4,H5","4,0,H5","4,1,H5","4,2,H5","4,3,H5","4,4,H5","5,0,H5","5,1,H5","5,2,H5","5,3,H5","5,4,H5"]},{"type":"updateBoard","board":["H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,SW","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5"]},{"type":"winInfo","totalWin":60000,"wins":["H5,2000,1,000000","H5,2000,2,111111","H5,2000,3,222222","H5,2000,4,333333","H5,2000,6,010101","H5,2000,7,101010","H5,2000,8,121212","H5,2000,9,212121","H5,2000,10,232323","H5,2000,11,323232","H5,2000,12,343434","H5,2000,14,012210","H5,2000,15,123321","H5,2000,16,210012","H5,2000,18,321123","H5,2000,19,432234","H5,2000,20,011110","H5,2000,21,100001","H5,2000,22,122221","H5,2000,23,211112","H5,2000,24,233332","H5,2000,25,322223","H5,2000,27,433334","H5,2000,28,001100","H5,2000,29,110011","H5,2000,30,112211","H5,2000,31,221122","H5,2000,32,223322","H5,2000,33,332233","H5,2000,35,443344"]},{"type":"setWin","amount":60000,"winLevel":7},{"type":"setTotalWin","amount":813880},{"type":"newSwitch","info":{"spins":3,"wild":false,"switch_symbols":["H3","L2","H1","H4","H2","L1","L5","L4","L3"]}},{"type":"newSwitchSpins","spins":31},{"type":"updateSwitchSpins","spins":30},{"type":"reveal","board":["H3,L1,L5,L4,L4","L2,L4,L1,L3,L4","L4,L4,L2,L2,L4","L1,L4,L4,L4,L4","SW,L1,L1,L2,L3","S,W,L1,L3,L2"],"paddingPositions":[234,432,236,646,469,467],"gameType":"freegame","anticipation":0},{"type":"switchingSymbols","switchedSymbols":["0,0,H5","0,1,H5","0,2,H5","0,3,H5","0,4,H5","1,0,H5","1,1,H5","1,2,H5","1,3,H5","1,4,H5","2,0,H5","2,1,H5","2,2,H5","2,3,H5","2,4,H5","3,0,H5","3,1,H5","3,2,H5","3,3,H5","3,4,H5","4,1,H5","4,2,H5","4,3,H5","4,4,H5","5,2,H5","5,3,H5","5,4,H5"]},{"type":"updateBoard","board":["H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","SW,H5,H5,H5,H5","S,W,H5,H5,H5"]},{"type":"winInfo","totalWin":64500,"wins":["H5,1000,1,0000","H5,2000,2,111111","H5,2000,3,222222","H5,2000,4,333333","H5,2000,5,444444","H5,1000,6,0101","H5,1500,7,10101","H5,2000,8,121212","H5,2000,9,212121","H5,2000,10,232323","H5,2000,11,323232","H5,2000,12,343434","H5,2000,13,434343","H5,1500,14,01221","H5,2000,15,123321","H5,2000,16,210012","H5,2000,17,234432","H5,2000,18,321123","H5,2000,19,432234","H5,1500,20,01111","H5,1000,21,1000","H5,2000,22,122221","H5,2000,23,211112","H5,2000,24,233332","H5,2000,25,322223","H5,2000,26,344443","H5,2000,27,433334","H5,1000,28,0011","H5,2000,29,110011","H5,2000,30,112211","H5,2000,31,221122","H5,2000,32,223322","H5,2000,33,332233","H5,2000,34,334433","H5,2000,35,443344"]},{"type":"setWin","amount":64500,"winLevel":7},{"type":"setTotalWin","amount":878380},{"type":"newSwitch","info":{"spins":3,"wild":false,"switch_symbols":["H3","L2","H1","H4","H2","L1","L5","L4","L3"]}},{"type":"newSwitchSpins","spins":33},{"type":"updateSwitchSpins","spins":32},{"type":"reveal","board":["W,L1,L1,L4,L1","L1,L2,L3,L5,L2","L4,L3,L5,L3,L3","L4,L2,L1,L5,L2","L3,L1,L3,SW,L1","L4,L2,L1,L3,L1"],"paddingPositions":[899,99,35,93,642,282],"gameType":"freegame","anticipation":0},{"type":"switchingSymbols","switchedSymbols":["0,1,H5","0,2,H5","0,3,H5","0,4,H5","1,0,H5","1,1,H5","1,2,H5","1,3,H5","1,4,H5","2,0,H5","2,1,H5","2,2,H5","2,3,H5","2,4,H5","3,0,H5","3,1,H5","3,2,H5","3,3,H5","3,4,H5","4,0,H5","4,1,H5","4,2,H5","4,4,H5","5,0,H5","5,1,H5","5,2,H5","5,3,H5","5,4,H5"]},{"type":"updateBoard","board":["W,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,SW,H5","H5,H5,H5,H5,H5"]},{"type":"winInfo","totalWin":61000,"wins":["H5,2000,1,000000","H5,2000,2,111111","H5,2000,3,222222","H5,1000,4,3333","H5,2000,5,444444","H5,2000,6,010101","H5,2000,7,101010","H5,2000,8,121212","H5,2000,9,212121","H5,2000,10,232323","H5,1000,11,3232","H5,1000,12,3434","H5,2000,13,434343","H5,2000,14,012210","H5,2000,15,123321","H5,2000,16,210012","H5,1000,17,2344","H5,2000,18,321123","H5,1000,19,4322","H5,2000,20,011110","H5,2000,21,100001","H5,2000,22,122221","H5,2000,23,211112","H5,1000,24,2333","H5,2000,25,322223","H5,2000,26,344443","H5,1000,27,4333","H5,2000,28,001100","H5,2000,29,110011","H5,2000,30,112211","H5,2000,31,221122","H5,2000,32,223322","H5,1000,33,3322","H5,1000,34,3344","H5,2000,35,443344"]},{"type":"setWin","amount":61000,"winLevel":7},{"type":"setTotalWin","amount":939380},{"type":"newSwitch","info":{"spins":3,"wild":false,"switch_symbols":["H3","L2","H1","H4","H2","L1","L5","L4","L3"]}},{"type":"newSwitchSpins","spins":35},{"type":"updateSwitchSpins","spins":34},{"type":"reveal","board":["L2,L1,W,L1,L5","L3,L5,L4,L4,L1","L3,H3,L5,L5,L1","S,L1,L3,L5,L5","L2,L4,L1,L5,L4","L4,L3,SW,L4,L1"],"paddingPositions":[283,764,534,0,387,814],"gameType":"freegame","anticipation":0},{"type":"switchingSymbols","switchedSymbols":["0,0,H5","0,1,H5","0,3,H5","0,4,H5","1,0,H5","1,1,H5","1,2,H5","1,3,H5","1,4,H5","2,0,H5","2,1,H5","2,2,H5","2,3,H5","2,4,H5","3,1,H5","3,2,H5","3,3,H5","3,4,H5","4,0,H5","4,1,H5","4,2,H5","4,3,H5","4,4,H5","5,0,H5","5,1,H5","5,3,H5","5,4,H5"]},{"type":"updateBoard","board":["H5,H5,W,H5,H5","H5,H5,H5,H5,H5","H5,H5,H5,H5,H5","S,H5,H5,H5,H5","H5,H5,H5,H5,H5","H5,H5,SW,H5,H5"]},{"type":"winInfo","totalWin":58500,"wins":["H5,500,1,000","H5,2000,2,111111","H5,1500,3,22222","H5,2000,4,333333","H5,2000,5,444444","H5,2000,6,010101","H5,500,7,101","H5,1500,8,12121","H5,2000,9,212121","H5,2000,10,232323","H5,1500,11,32323","H5,2000,12,343434","H5,2000,13,434343","H5,2000,14,012210","H5,2000,15,123321","H5,500,16,210","H5,1500,17,23443","H5,2000,18,321123","H5,2000,19,432234","H5,2000,20,011110","H5,500,21,100","H5,2000,22,122221","H5,1500,23,21111","H5,1500,24,23333","H5,2000,25,322223","H5,2000,26,344443","H5,2000,27,433334","H5,2000,28,001100","H5,500,29,110","H5,2000,30,112211","H5,1500,31,22112","H5,1500,32,22332","H5,2000,33,332233","H5,2000,34,334433","H5,2000,35,443344"]},{"type":"setWin","amount":58500,"winLevel":7},{"type":"setTotalWin","amount":997880},{"type":"newSwitch","info":{"spins":3,"wild":false,"switch_symbols":["H3","L2","H1","H4","H2","L1","L5","L4","L3"]}},{"type":"newSwitchSpins","spins":37},{"type":"updateSwitchSpins","spins":36},{"type":"reveal","board":["L1,L1,L4,L5,L4","H4,W,S,L5,W","L1,L2,L3,L5,W","SW,L2,L2,L5,L1","L1,W,L4,H2,L3","L5,L3,L2,L4,L3"],"paddingPositions":[877,745,533,702,313,705],"gameType":"freegame","anticipation":0},{"type":"switchingSymbols","switchedSymbols":["0,0,H5","0,1,H5","0,2,H5","0,3,H5","0,4,H5","1,0,H5","1,3,H5","2,0,H5","2,1,H5","2,2,H5","2,3,H5","3,1,H5","3,2,H5","3,3,H5","3,4,H5","4,0,H5","4,2,H5","4,3,H5","4,4,H5","5,0,H5","5,1,H5","5,2,H5","5,3,H5","5,4,H5"]},{"type":"updateBoard","board":["H5,H5,H5,H5,H5","H5,W,S,H5,W","H5,H5,H5,H5,W","SW,H5,H5,H5,H5","H5,W,H5,H5,H5","H5,H5,H5,H5,H5"]},{"type":"winInfo","totalWin":44500,"wins":["H5,500,1,000","H5,2000,2,111111","H5,2000,4,333333","H5,2000,5,444444","H5,2000,6,010101","H5,500,7,101","H5,2000,9,212121","H5,2000,10,232323","H5,2000,12,343434","H5,2000,13,434343","H5,2000,14,012210","H5,500,16,210","H5,2000,17,234432","H5,2000,19,432234","H5,2000,20,011110","H5,500,21,100","H5,2000,23,211112","H5,2000,24,233332","H5,2000,26,344443","H5,2000,27,433334","H5,2000,28,001100","H5,500,29,110","H5,2000,30,112211","H5,2000,33,332233","H5,2000,34,334433","H5,2000,35,443344"]},{"type":"setWin","amount":44500,"winLevel":7},{"type":"setTotalWin","amount":1042380},{"type":"newSwitch","info":{"spins":3,"wild":false,"switch_symbols":["H3","L2","H1","H4","H2","L1","L5","L4","L3"]}},{"type":"newSwitchSpins","spins":39},{"type":"wincap","amount":1000000},{"type":"freeSpinEnd","amount":1000000,"winLevel":7},{"type":"finalWin","amount":1000000}],"bet":100,"totalWin":1000000,"events_format":"genecist-compact-1"},"req":{"bet":100,"bet_type":"bet"},"round":"00000000-0000-4000-8000-00000000c0de","step":"0"},{"final":true,"resp":{"events":[],"bet":100,"totalWin":1000000},"req":{"bet":100,"bet_type":"bet"},"round":"00000000-0000-4000-8000-00000000c0de","step":"1"}]}
+diff --git a/src/packages/bgaming/src/api/bgaming-api-client.ts b/src/packages/bgaming/src/api/bgaming-api-client.ts
+index 573d669..f724e64 100644
+--- a/src/packages/bgaming/src/api/bgaming-api-client.ts
++++ b/src/packages/bgaming/src/api/bgaming-api-client.ts
+@@ -7,6 +7,7 @@ import { parsers } from './parsing/parsers';
+ import { API_URL, JSON_RPC_REQUEST_ID, JSON_RPC_VERSION } from '../bgaming-constants';
+ import { bgamingSession } from '../bgaming-session';
+ import { toBGamingAmount } from '../bgaming-utils';
++import { expandCompactRounds } from './genecist-compact-events';
+ 
+ /** BGaming API client. Translates raw BGaming JSON-RPC responses into parsed domain objects. */
+ export class BgamingApiClient implements ApiClientInterface {
+@@ -147,6 +148,9 @@ export class BgamingApiClient implements ApiClientInterface {
+       throw new RGSServerError(`BGaming API answered without a result: ${detail}`, detail);
+     }
+ 
+-    return payload.result;
++    // A round too big for the runner's 100 KB response limit comes from the Genecist backend in a
++    // compact form; this turns it back into the standard one, so nothing past here changes. A result
++    // without one is returned as it is. See genecist-compact-events.ts.
++    return expandCompactRounds(payload.result);
+   }
+ }
+diff --git a/src/packages/bgaming/src/api/genecist-compact-events.ts b/src/packages/bgaming/src/api/genecist-compact-events.ts
+new file mode 100644
+index 0000000..2ba7ea9
+--- /dev/null
++++ b/src/packages/bgaming/src/api/genecist-compact-events.ts
+@@ -0,0 +1,143 @@
++/**
++ * Genecist compact rounds → the standard round format.
++ *
++ * BGaming's runner refuses any backend response over 102,400 bytes, and a long free-spin round (a Max
++ * Win, many retriggers) runs past that in the standard event format. So when a `play` response would
++ * be over 80 KB, the Genecist backend (1.1.2 and later) sends its round in a compact form instead,
++ * marked `events_format: "genecist-compact-1"` on its `resp`. About 97% of rounds still come in the
++ * standard format.
++ *
++ * This file turns a compact round back into exactly the standard format, so nothing past the API
++ * client changes: `BgamingApiClient.rpc()` passes every JSON-RPC result through
++ * {@link expandCompactRounds} before anything reads it. That covers `play` (`resp`), `init` with a round
++ * still open (`state.resp`) and `replay` (`steps[].resp`). A result with no compact round in it comes
++ * back as it went in.
++ *
++ * What is packed — every other field and event is sent as it is:
++ *
++ * - `board`: a reel is one string, its cells separated by commas: `"L5,L5,S,L5,L5"`. A cell's name
++ *   alone is `{ name }`, except `W` = `{ name: "W", wild: true }`, `S` = `{ name: "S", scatter: true }`
++ *   and `SW` = `{ name: "SW", switch: true }`; `=W` is a `{ name: "W" }` with no flag. A reel holding any
++ *   other cell is sent as an array, its plain cells as such strings and the others as objects.
++ * - `reveal.anticipation`: `0` when it is all zeros, one per reel.
++ * - `winInfo.wins`: a line win is `"symbol,win,lineIndex,rows"`, `rows` holding one digit per reel the
++ *   win covers, from reel 0: `"H5,2000,1,000000"` is a 6-of-a-kind on row 0 of reels 0 to 5. It stands
++ *   for `{ symbol, kind: <digits>, win, positions: [{ reel, row } per digit], meta: { lineIndex,
++ *   multiplier: 1, winWithoutMult: win, globalMult: 1, lineMultiplier: 1 } }`. Any other win is sent as
++ *   the object itself.
++ * - `switchingSymbols.switchedSymbols`: `"reel,row,symbol"` for `{ reel, row, symbol }`.
++ *
++ * The backend packs a value only when unpacking it here gives back the very same value, and its tests
++ * run this very file against every kind of round, so a compact round expands to exactly the round the
++ * standard format would have carried.
++ *
++ * Owned by the Genecist backend: kept in genecist-math, publish/frontend/genecist-compact-events.ts,
++ * and changed only together with the backend's encoder (project/backend/src/compactEvents.js). Copy it
++ * into the frontend unchanged.
++ */
++
++export const COMPACT_FORMAT = 'genecist-compact-1';
++
++type Cell = { name: string; [flag: string]: unknown };
++type Position = { reel: number; row: number };
++type LineWin = {
++  symbol: string;
++  kind: number;
++  win: number;
++  positions: Position[];
++  meta: { lineIndex: number; multiplier: number; winWithoutMult: number; globalMult: number; lineMultiplier: number };
++};
++type SwitchedSymbol = { reel: number; row: number; symbol: string };
++type GameEvent = { type: string; [field: string]: unknown };
++
++/** The cells a bare code stands for, other than a plain `{ name }`. */
++const FLAGGED: Record<string, Cell> = {
++  W: { name: 'W', wild: true },
++  S: { name: 'S', scatter: true },
++  SW: { name: 'SW', switch: true },
++};
++
++export function expandCell(cell: string | Cell): Cell {
++  if (typeof cell !== 'string') return cell;
++  if (cell.startsWith('=')) return { name: cell.slice(1) };
++  return FLAGGED[cell] ? { ...FLAGGED[cell] } : { name: cell };
++}
++
++export function expandReel(reel: string | (string | Cell)[]): Cell[] {
++  return (typeof reel === 'string' ? reel.split(',') : reel).map(expandCell);
++}
++
++export function expandWin(win: string | LineWin): LineWin {
++  if (typeof win !== 'string') return win;
++  const [symbol, amount, lineIndex, rows] = win.split(',');
++  return {
++    symbol,
++    kind: rows.length,
++    win: Number(amount),
++    positions: Array.from(rows, (row, reel) => ({ reel, row: Number(row) })),
++    meta: {
++      lineIndex: Number(lineIndex),
++      multiplier: 1,
++      winWithoutMult: Number(amount),
++      globalMult: 1,
++      lineMultiplier: 1,
++    },
++  };
++}
++
++export function expandSwitchedSymbol(s: string | SwitchedSymbol): SwitchedSymbol {
++  if (typeof s !== 'string') return s;
++  const [reel, row, symbol] = s.split(',');
++  return { reel: Number(reel), row: Number(row), symbol };
++}
++
++export function expandEvent(event: GameEvent): GameEvent {
++  const out: GameEvent = { ...event };
++  if (Array.isArray(event.board)) out.board = event.board.map(expandReel);
++  if (event.type === 'reveal' && Array.isArray(event.board) && event.anticipation === 0) {
++    out.anticipation = event.board.map(() => 0);
++  }
++  if (event.type === 'winInfo' && Array.isArray(event.wins)) out.wins = event.wins.map(expandWin);
++  if (event.type === 'switchingSymbols' && Array.isArray(event.switchedSymbols)) {
++    out.switchedSymbols = event.switchedSymbols.map(expandSwitchedSymbol);
++  }
++  return out;
++}
++
++/** A round's `resp` in the standard format; a `resp` that isn't compact is returned as it is. */
++export function expandRoundResp<R>(resp: R): R {
++  const r = resp as { events?: GameEvent[]; events_format?: string } | null | undefined;
++  if (!r || r.events_format !== COMPACT_FORMAT || !Array.isArray(r.events)) return resp;
++  const { events_format: _format, ...rest } = r;
++  return { ...rest, events: r.events.map(expandEvent) } as R;
++}
++
++/**
++ * A JSON-RPC result with every round in it in the standard format: `resp` (`play`), `state.resp` (`init`
++ * with a round still open) and each `steps[].resp` (`replay`). A result with no compact round in it is
++ * returned as the very same object.
++ */
++export function expandCompactRounds<T>(result: T): T {
++  if (!result || typeof result !== 'object') return result;
++  const r = result as { resp?: unknown; state?: { resp?: unknown } | null; steps?: unknown };
++  let out: Record<string, unknown> = r;
++
++  const resp = expandRoundResp(r.resp);
++  if (resp !== r.resp) out = { ...out, resp };
++
++  if (r.state && typeof r.state === 'object') {
++    const stateResp = expandRoundResp(r.state.resp);
++    if (stateResp !== r.state.resp) out = { ...out, state: { ...r.state, resp: stateResp } };
++  }
++
++  if (Array.isArray(r.steps)) {
++    const steps = r.steps.map((s) => {
++      if (!s || typeof s !== 'object') return s;
++      const stepResp = expandRoundResp((s as { resp?: unknown }).resp);
++      return stepResp === (s as { resp?: unknown }).resp ? s : { ...s, resp: stepResp };
++    });
++    if (steps.some((s, i) => s !== (r.steps as unknown[])[i])) out = { ...out, steps };
++  }
++
++  return out as T;
++}

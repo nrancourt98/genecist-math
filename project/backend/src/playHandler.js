@@ -20,6 +20,9 @@
 //
 // The frontend sends the confirm call only when step 1 says final: false, so it follows
 // whichever shape the backend picks.
+//
+// A step-1 response too big for the runner's 100 KB limit carries its round in the compact form
+// instead (compactEvents.js), which the frontend expands back into the standard one.
 
 const {
   resolveFullRound,
@@ -32,6 +35,7 @@ const {
 } = require("../../engine");
 const { resolveWithRemoteRng } = require("./rng/rngClient");
 const { maybeCreateGodRng } = require("./godMode");
+const { compactIfTooBig } = require("./compactEvents");
 
 // req.purchased_feature carries one of BGaming's feature keys (Technical Documentation,
 // "Buy bonus"; QA report 2026-12), on every round that uses a feature: once for a buy, on
@@ -120,7 +124,7 @@ async function handlePlay(params) {
   const winChangeCents = centiMultiplierToCents(winDeltaCenti, roundState.betAmountCents);
   const costMultiplier = BET_MODE_COST_MULTIPLIER[roundState.betMode];
 
-  return {
+  return compactIfTooBig({
     round: hasFreeSpins ? { awaiting_confirm: true, betAmountCents: roundState.betAmountCents, winChangeCents } : {},
     game: game || {},
     finance: [{
@@ -131,7 +135,7 @@ async function handlePlay(params) {
     }],
     resp: { events, bet: roundState.betAmountCents, totalWin: winChangeCents },
     final: !hasFreeSpins,
-  };
+  });
 }
 
 module.exports = { handlePlay, resolveBetMode, VALID_BET_MODES };

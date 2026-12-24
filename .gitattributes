@@ -1,0 +1,5 @@
+# Files handed to the frontend dev are applied or copied as they are, into a repo with LF line
+# endings: keep them LF on every checkout, Windows included (a CRLF patch doesn't apply there).
+*.patch text eol=lf
+publish/frontend/genecist-compact-events.ts text eol=lf
+publish/frontend/mock/*.json text eol=lf

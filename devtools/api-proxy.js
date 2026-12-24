@@ -7,6 +7,9 @@
 //
 // Then open http://localhost:3001 in your browser.
 // No npm install needed — uses only Node.js built-ins.
+//
+// A round that comes compact (a response over 80 KB, see project/backend/src/compactEvents.js) is
+// expanded here before the page gets it, as the game's frontend does, and the proxy logs its size.
 'use strict';
 
 const http   = require('http');
@@ -14,6 +17,17 @@ const https  = require('https');
 const fs     = require('fs');
 const path   = require('path');
 const { URL } = require('url');
+const { expandCompactRounds } = require('../project/backend/src/compactEvents');
+
+// The response as the game's frontend sees it: any compact round expanded into the standard format.
+function expandForPage(data) {
+  let payload;
+  try { payload = JSON.parse(data); } catch { return data; }
+  const result = expandCompactRounds(payload && payload.result);
+  if (!payload || result === payload.result) return data;
+  console.log(`compact round expanded: ${Buffer.byteLength(data)} bytes from the runner`);
+  return JSON.stringify({ ...payload, result });
+}
 
 const UPSTREAM = process.argv[2];
 const PORT     = parseInt(process.argv[3] ?? '3001', 10);
@@ -67,7 +81,7 @@ http.createServer((req, res) => {
           return;
         }
         res.writeHead(200, { 'content-type': 'application/json' });
-        res.end(data);
+        res.end(expandForPage(data));
       });
     });
     return;

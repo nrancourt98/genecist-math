@@ -14,6 +14,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const engine = require("../../project/engine");
 const { handlePlay } = require("../../project/backend/src/playHandler");
+const { expandRoundResp } = require("../../project/backend/src/compactEvents");
 const {
   resolveWithRemoteRng,
   RNG_MAX_BATCH,
@@ -72,7 +73,9 @@ test("a Regular Bonus round that needs more than the 800 prefetched numbers is t
     config: { rtp: 96, purchased_features: ["bonus_buy"] },
   });
 
-  assert.deepEqual(result.resp.events, expected.events);
+  // A round this long may come compact (over 80 KB): compared as the frontend sees it, expanded.
+  // As JSON strings, so a mismatch fails fast instead of diffing thousands of objects.
+  assert.equal(JSON.stringify(expandRoundResp(result.resp).events), JSON.stringify(expected.events));
   assert.equal(result.finance[0].bet, -10000);
   assert.equal(result.finance[0].win_change, engine.centiMultiplierToCents(expected.winDeltaCenti, 100));
   // 800 up front in calls of at most 200, then 200 per top-up until the round fits.
