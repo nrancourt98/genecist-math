@@ -102,3 +102,12 @@ So in your next delivery:
   for what your code calls.
 - Please check that the social wording is what you meant.
 - Bump `package.json` to 1.0.11; 1.0.10 is taken.
+
+## The 1.0.11 on BGaming's Harbor
+
+1.0.11 (BlondeRabbit/genecist `master` af39801) removed `applyOverrides`, so the i18n patch above is
+no longer needed. We built 1.0.11 on 2026-12-27 with only `compact-rounds.patch`, which applied
+cleanly. It's committed on our local branch `genecist-compact` (cacd4e5), on top of your master.
+
+Until the decoder is on your master, we apply the patch again on each new version. Merging it would
+save that step: the commit touches only the four files listed above.
