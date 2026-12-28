@@ -58,6 +58,7 @@ From the Pre-Submission Checklist: *"Financial info must be received at every st
 - Every game must declare a **Max Multiplier**. A single round's win must never exceed `base_bet × max_multiplier`.
 - If an outcome would exceed it mid-round (e.g. inside a bonus feature), the round must terminate immediately, the win is **clipped to exactly the cap** (not zeroed — the player keeps everything earned up to the cap), and a max-win popup is shown.
 - For this game: `max_multiplier = 10,000` (ported from `game_config.py`'s `wincap = 10000.0`).
+- No win amount in the round's events goes past the cap (found in testing, 2026-12-28: the line wins, `setWin` and `setTotalWin` of the spin that reached the cap used to show the uncut amounts, over 10,400x in some rounds, while the payout was 10,000x). From backend 1.1.3 that spin's line wins are cut to what's left under the cap; see `game-design-spec.md`, "Win cap".
 
 ## RNG
 
@@ -102,7 +103,8 @@ From the Pre-Submission Checklist: *"Financial info must be received at every st
 
 ## Docker
 
-- One container, `FROM node:lts` (per the reference sample), listening on port 80 in production via `BACKEND_PORT` env var (default differs in local dev).
+- One container, listening on port 80 in production via `BACKEND_PORT` env var (default differs in local dev).
+- The reference sample uses `FROM node:lts`; BGaming only calls its Dockerfiles examples. From backend 1.1.3 ours runs on `node:lts-slim` with npm removed from the final image (dependencies are installed in a first stage). That takes Harbor's Trivy report from 5,696 findings (8 Critical, 679 High) to 235 (0 Critical, 52 High); see the header of `project/backend/Dockerfile`.
 - Reference `Dockerfile`:
   ```
   FROM node:lts

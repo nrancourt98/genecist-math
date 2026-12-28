@@ -1,6 +1,16 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { WINCAP_CENTI, checkWincap } = require("../../project/engine/wins/wincap");
+const { WINCAP_CENTI, checkWincap, capWinEntries } = require("../../project/engine/wins/wincap");
+
+function entry(win, lineIndex) {
+  return {
+    symbol: "H1",
+    kind: 3,
+    win,
+    positions: [{ reel: 0, row: 0 }, { reel: 1, row: 0 }, { reel: 2, row: 0 }],
+    meta: { lineIndex, multiplier: 1, winWithoutMult: win, globalMult: 1, lineMultiplier: 1 },
+  };
+}
 
 function baseRoundState(overrides = {}) {
   return {
@@ -69,4 +79,31 @@ test("never leaves a negative win bucket, even with a large excess", () => {
   checkWincap(state);
   assert.ok(state.basegameWinsCenti >= 0);
   assert.equal(state.basegameWinsCenti, WINCAP_CENTI);
+});
+
+test("capWinEntries: line wins that fit under the cap come back as they are", () => {
+  const entries = [entry(500, 0), entry(300, 4)];
+  assert.equal(capWinEntries(entries, 800), entries);
+  assert.equal(capWinEntries(entries, 5000), entries);
+  assert.equal(capWinEntries([], 0).length, 0);
+});
+
+test("capWinEntries: cuts the lines in order to what's left under the cap and drops the rest", () => {
+  const entries = [entry(500, 0), entry(300, 4), entry(200, 7)];
+  const capped = capWinEntries(entries, 650);
+  assert.deepEqual(capped.map((e) => e.win), [500, 150]);
+  assert.deepEqual(capped.map((e) => e.meta.winWithoutMult), [500, 150]);
+  assert.deepEqual(capped.map((e) => e.meta.lineIndex), [0, 4]);
+  assert.deepEqual(capped[1].positions, entries[1].positions);
+  assert.deepEqual(entries.map((e) => e.win), [500, 300, 200], "the input entries are not changed");
+});
+
+test("capWinEntries: a cap landing exactly on a line's end keeps that line whole", () => {
+  const capped = capWinEntries([entry(500, 0), entry(300, 4), entry(200, 7)], 800);
+  assert.deepEqual(capped.map((e) => e.win), [500, 300]);
+});
+
+test("capWinEntries: no room left gives no lines", () => {
+  assert.deepEqual(capWinEntries([entry(500, 0)], 0), []);
+  assert.deepEqual(capWinEntries([entry(500, 0)], -100), []);
 });

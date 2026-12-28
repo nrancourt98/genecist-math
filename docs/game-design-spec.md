@@ -100,6 +100,7 @@ What it used to be, from the Python source: in both free-spin modes every W roll
 
 - `wincap = 10,000×` bet (`game_config.py:23`).
 - After **every** spin's win evaluation, in any phase (base, switch sequence, R-mode, S-mode): if cumulative round win (base + free-game wins) ≥ the cap, clip the round's total win to exactly the cap, immediately terminate the switch sequence AND the free-spin feature (whichever is active), and emit a `wincap` event. One shared check, not duplicated per phase.
+- No amount the events show goes past the cap either (from backend 1.1.3). On the spin that reaches it, the line wins are cut to what's left under the cap before they're recorded (`capWinEntries` in `engine/wins/wincap.js`): in the evaluator's order, each line paid in full while there's room, the one that reaches the cap gets the rest, and any lines after it are left out. So that spin's `winInfo` and `setWin`, the `setTotalWin` running total, and a frontend adding up `setWin` all stop at exactly 10,000x. The payout and the RNG use are the same as before; only the shown amounts change.
 
 ## Bet modes (4)
 

@@ -3,7 +3,7 @@ const { getRtpProfile, profileReelName } = require("../config/rtpProfiles");
 const { drawBoard } = require("../board/drawBoard");
 const { evaluateLines } = require("../wins/lineEvaluator");
 const { buildWinEntries, markWilds } = require("../wins/winEntries");
-const { checkWincap } = require("../wins/wincap");
+const { checkWincap, capWinEntries, WINCAP_CENTI } = require("../wins/wincap");
 const { getWinLevel } = require("../wins/winLevel");
 const {
   createInitialSwitchState,
@@ -291,7 +291,10 @@ function resolveFreeSpinStep(state, rng, out, reelProvider) {
 
 function evaluateAndRecordWin(state, board, bucketKey, out) {
   const lineResults = evaluateLines(board);
-  const winEntries = buildWinEntries(lineResults);
+  // On the spin that reaches the cap, its line wins are cut to what's left under it, so the
+  // win and running totals the events show stop at the cap too (see capWinEntries).
+  const headroomCenti = WINCAP_CENTI - (state.basegameWinsCenti + state.freegameWinsCenti);
+  const winEntries = capWinEntries(buildWinEntries(lineResults), headroomCenti);
   const spinWinCenti = winEntries.reduce((sum, winEntry) => sum + winEntry.win, 0);
   state[bucketKey] += spinWinCenti;
 

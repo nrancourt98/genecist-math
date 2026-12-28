@@ -44,4 +44,33 @@ function checkWincap(roundState) {
   return { type: "wincap", amount: WINCAP_CENTI };
 }
 
-module.exports = { WINCAP_MULTIPLIER, WINCAP_CENTI, checkWincap };
+/**
+ * Cut one spin's line wins down to what's left under the cap, so no amount the events
+ * show goes past it: the spin's `winInfo` and `setWin`, and the `setTotalWin` running
+ * total. checkWincap still ends the round; the payout is the same as when only the total
+ * was cut, and nothing is drawn from the RNG.
+ *
+ * Lines keep the evaluator's order. Each is paid in full while there's room, the one that
+ * reaches the cap gets what's left, and any after it are dropped, since they'd pay 0.
+ * Entries that fit are returned as they are.
+ *
+ * @param {object[]} winEntries - from buildWinEntries (win always equals meta.winWithoutMult)
+ * @param {number} headroomCenti - the cap minus the round's win before this spin
+ * @returns {object[]}
+ */
+function capWinEntries(winEntries, headroomCenti) {
+  const total = winEntries.reduce((sum, entry) => sum + entry.win, 0);
+  if (total <= headroomCenti) return winEntries;
+
+  const capped = [];
+  let left = Math.max(0, headroomCenti);
+  for (const entry of winEntries) {
+    if (left === 0) break;
+    const win = Math.min(entry.win, left);
+    left -= win;
+    capped.push({ ...entry, win, meta: { ...entry.meta, winWithoutMult: win } });
+  }
+  return capped;
+}
+
+module.exports = { WINCAP_MULTIPLIER, WINCAP_CENTI, checkWincap, capWinEntries };
