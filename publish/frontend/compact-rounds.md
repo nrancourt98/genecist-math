@@ -109,5 +109,12 @@ So in your next delivery:
 no longer needed. We built 1.0.11 on 2026-12-27 with only `compact-rounds.patch`, which applied
 cleanly. It's committed on our local branch `genecist-compact` (cacd4e5), on top of your master.
 
+## The 1.0.12 on BGaming's Harbor
+
+We built 1.0.12 on 2026-12-28 from your master 1028e57 (`v.1.0.12` plus the "Update Locales"
+merge). `compact-rounds.patch` applied cleanly again, and none of the four files it touches changed
+in 1.0.12. It's on our local branch `genecist-compact` as a0fec4a; the 1.0.11 commit is kept as the
+local tag `harbor-frontend-1.0.11`.
+
 Until the decoder is on your master, we apply the patch again on each new version. Merging it would
 save that step: the commit touches only the four files listed above.
