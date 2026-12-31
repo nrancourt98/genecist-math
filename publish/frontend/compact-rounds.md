@@ -116,5 +116,17 @@ merge). `compact-rounds.patch` applied cleanly again, and none of the four files
 in 1.0.12. It's on our local branch `genecist-compact` as a0fec4a; the 1.0.11 commit is kept as the
 local tag `harbor-frontend-1.0.11`.
 
+## The 1.0.13 on BGaming's Harbor
+
+We built 1.0.13 on 2026-12-30 from your master b62596a (`v1.0.13` plus "update locales"). The patch
+applied cleanly again: 1.0.13 changes the round parsers, but none of the four files the patch
+touches. It's on `genecist-compact` as 0ea81ac; 1.0.12's commit is kept as the local tag
+`harbor-frontend-1.0.12`.
+
+Your new max win notice works with compact rounds as well: it reads the round's `wincap` event, and
+the compact format packs only boards, anticipation, line wins and switched symbols, so that event
+comes through exactly as it is. Our compact test round (`mock/replays/max-win-compact.json`) and your
+`mock/replays/max-win.json` carry the same event, `{"type":"wincap","amount":1000000}`.
+
 Until the decoder is on your master, we apply the patch again on each new version. Merging it would
 save that step: the commit touches only the four files listed above.
